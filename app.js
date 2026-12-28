@@ -9,11 +9,16 @@ const $$ = (selector) => Array.from(document.querySelectorAll(selector));
 function makeId() {
   return (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
-function freshState() { return { version: 1, words: [], sessions: [] }; }
+function freshState() { return { version: 1, words: [], sessions: [], exposure: { main: [], review: [] } }; }
 function loadState() {
   try {
     const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (parsed && Array.isArray(parsed.words) && Array.isArray(parsed.sessions)) return parsed;
+    if (parsed && Array.isArray(parsed.words) && Array.isArray(parsed.sessions)) {
+      if (!parsed.exposure || typeof parsed.exposure !== 'object') parsed.exposure = { main: [], review: [] };
+      if (!Array.isArray(parsed.exposure.main)) parsed.exposure.main = [];
+      if (!Array.isArray(parsed.exposure.review)) parsed.exposure.review = [];
+      return parsed;
+    }
   } catch (error) { console.warn('保存データを読み込めませんでした。', error); }
   return freshState();
 }
@@ -183,7 +188,7 @@ function addWord(english, japanese) {
   const normalized = normalizeEnglish(english);
   const existing = state.words.find((word) => normalizeEnglish(word.english) === normalized);
   if (existing) return { added: false, existing };
-  state.words.push({ id: makeId(), english: english.trim(), japanese: japanese.trim(), status: 'new', createdAt: new Date().toISOString(), dueAt: null, intervalStep: -1, correctCount: 0, wrongCount: 0, lastReviewedAt: null, history: [] });
+  state.words.push({ id: makeId(), english: english.trim(), japanese: japanese.trim(), status: 'new', createdAt: new Date().toISOString(), dueAt: null, intervalStep: -1, correctCount: 0, wrongCount: 0, lastReviewedAt: null, lastPresentedAt: null, history: [] });
   return { added: true };
 }
 function registerWord(event) {
@@ -243,12 +248,45 @@ function sampleWords(words, count) {
   for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; }
   return copy.slice(0, count);
 }
+function exposureKeyForMode(mode) { return mode === 'review' ? 'review' : 'main'; }
+function chooseStudyWords(mode) {
+  const pool = mode === 'review' ? dueWords() : mode === 'test' ? state.words.slice() : activeWords();
+  if (!pool.length) return [];
+  const key = exposureKeyForMode(mode);
+  if (!state.exposure || typeof state.exposure !== 'object') state.exposure = { main: [], review: [] };
+  if (!Array.isArray(state.exposure[key])) state.exposure[key] = [];
+  const eligibleIds = new Set(pool.map((word) => word.id));
+  let seen = new Set(state.exposure[key].filter((id) => eligibleIds.has(id)));
+  const threshold = Math.ceil(pool.length * 2 / 3);
+  if (seen.size >= threshold) {
+    seen = new Set();
+    state.exposure[key] = [];
+    saveState();
+  }
+  const unseen = pool.filter((word) => !seen.has(word.id));
+  // まだ一度も出ていない単語、または最後に出てから長い単語を優先する。
+  // 同じ経過状況の単語同士はランダムに並べ、偏りを抑える。
+  const shuffled = sampleWords(unseen, unseen.length);
+  shuffled.sort((a, b) => {
+    const aTime = a.lastPresentedAt ? new Date(a.lastPresentedAt).getTime() : 0;
+    const bTime = b.lastPresentedAt ? new Date(b.lastPresentedAt).getTime() : 0;
+    return aTime - bTime;
+  });
+  if (mode === 'review') {
+    shuffled.sort((a, b) => {
+      const aTime = a.lastPresentedAt ? new Date(a.lastPresentedAt).getTime() : 0;
+      const bTime = b.lastPresentedAt ? new Date(b.lastPresentedAt).getTime() : 0;
+      return (aTime - bTime) || (b.wrongCount - a.wrongCount) || (new Date(a.dueAt) - new Date(b.dueAt));
+    });
+  }
+  return shuffled.slice(0, 10);
+}
 function startSession(mode) {
-  let candidates = mode === 'review'
-    ? dueWords().sort((a,b) => (b.wrongCount - a.wrongCount) || (new Date(a.dueAt) - new Date(b.dueAt)))
-    : mode === 'test' ? sampleWords(state.words, 10) : sampleWords(activeWords(), 10);
-  candidates = candidates.slice(0, 10);
-  if (!candidates.length) { showToast(mode === 'review' ? '今は復習期限の単語がないよ。' : '先に単語を登録してね。'); return; }
+  const candidates = chooseStudyWords(mode);
+  if (!candidates.length) {
+    showToast(mode === 'review' ? '今は復習期限の単語がないよ。' : '出題できる単語がないよ。');
+    return;
+  }
   currentSession = { mode, wordIds: candidates.map((word) => word.id), index: 0, phase: 'first', retryIds: [], results: [], startedAt: new Date().toISOString() };
   renderQuestion(); setView('study');
 }
@@ -257,6 +295,14 @@ function renderQuestion() {
   if (!currentSession) return;
   const word = state.words.find((item) => item.id === currentSession.wordIds[currentSession.index]);
   if (!word) { finishSession(); return; }
+  if (currentSession.phase === 'first') {
+    const key = exposureKeyForMode(currentSession.mode);
+    if (!state.exposure || typeof state.exposure !== 'object') state.exposure = { main: [], review: [] };
+    if (!Array.isArray(state.exposure[key])) state.exposure[key] = [];
+    if (!state.exposure[key].includes(word.id)) state.exposure[key].push(word.id);
+    word.lastPresentedAt = new Date().toISOString();
+    saveState();
+  }
   const current = currentSession.index + 1;
   const total = currentSession.wordIds.length;
   $('#studyModeLabel').textContent = currentSession.mode === 'review' ? '復習学習' : currentSession.mode === 'test' ? '全単語テスト' : '通常学習';
@@ -360,10 +406,11 @@ function csvEscape(value) {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 function makeBackupCsv() {
-  const headers = ['record_type','id','english','japanese','status','created_at','due_at','interval_step','correct_count','wrong_count','last_reviewed_at','history_json','session_date','session_mode','session_total','session_correct','session_wrong','session_mastered','session_results_json'];
+  const headers = ['record_type','id','english','japanese','status','created_at','due_at','interval_step','correct_count','wrong_count','last_reviewed_at','history_json','session_date','session_mode','session_total','session_correct','session_wrong','session_mastered','session_results_json','last_presented_at','exposure_json'];
   const rows = [headers];
-  state.words.forEach((word) => rows.push(['word',word.id,word.english,word.japanese,word.status,word.createdAt,word.dueAt,word.intervalStep,word.correctCount,word.wrongCount,word.lastReviewedAt,JSON.stringify(word.history || []),'','','','','','','']));
-  state.sessions.forEach((session) => rows.push(['session',session.id,'','','','','','','','','','',session.date,session.mode,session.total,session.correct,session.wrong,session.mastered,JSON.stringify(session.results || [])]));
+  state.words.forEach((word) => rows.push(['word',word.id,word.english,word.japanese,word.status,word.createdAt,word.dueAt,word.intervalStep,word.correctCount,word.wrongCount,word.lastReviewedAt,JSON.stringify(word.history || []),'','','','','','','',word.lastPresentedAt || '', '']));
+  state.sessions.forEach((session) => rows.push(['session',session.id,'','','','','','','','','','',session.date,session.mode,session.total,session.correct,session.wrong,session.mastered,JSON.stringify(session.results || []),'','']));
+  rows.push(['exposure','','','','','','','','','','','','','','','','','','','',JSON.stringify(state.exposure || { main: [], review: [] })]);
   return '\uFEFF' + rows.map((row) => row.map(csvEscape).join(',')).join('\r\n');
 }
 function downloadBackup() {
@@ -397,7 +444,7 @@ async function importCsv(file) {
   const typeIndex = headers.indexOf('record_type');
   if (typeIndex >= 0) {
     const col = (name) => headers.indexOf(name);
-    const importedWords = []; const importedSessions = [];
+    const importedWords = []; const importedSessions = []; let importedExposure = { main: [], review: [] };
     for (const row of rows.slice(1)) {
       if (row[typeIndex] === 'word') {
         const english = row[col('english')] || ''; const japanese = row[col('japanese')] || '';
@@ -408,14 +455,18 @@ async function importCsv(file) {
           createdAt: row[col('created_at')] || new Date().toISOString(), dueAt: row[col('due_at')] || null,
           intervalStep: Number(row[col('interval_step')] ?? -1), correctCount: Number(row[col('correct_count')] || 0),
           wrongCount: Number(row[col('wrong_count')] || 0), lastReviewedAt: row[col('last_reviewed_at')] || null,
+          lastPresentedAt: (col('last_presented_at') >= 0 ? row[col('last_presented_at')] : '') || null,
           history: parseJsonOr(row[col('history_json')], [])
         });
+      } else if (row[typeIndex] === 'exposure') {
+        const parsedExposure = parseJsonOr(col('exposure_json') >= 0 ? row[col('exposure_json')] : '', null);
+        if (parsedExposure && typeof parsedExposure === 'object') importedExposure = { main: Array.isArray(parsedExposure.main) ? parsedExposure.main : [], review: Array.isArray(parsedExposure.review) ? parsedExposure.review : [] };
       } else if (row[typeIndex] === 'session') {
         importedSessions.push({ id: row[col('id')] || makeId(), date: row[col('session_date')] || new Date().toISOString(), mode: ['normal','review','test'].includes(row[col('session_mode')]) ? row[col('session_mode')] : 'normal', total: Number(row[col('session_total')] || 0), correct: Number(row[col('session_correct')] || 0), wrong: Number(row[col('session_wrong')] || 0), mastered: Number(row[col('session_mastered')] || 0), results: parseJsonOr(row[col('session_results_json')], []) });
       }
     }
     if (!confirm(`バックアップを復元するよ。現在の${state.words.length}語の単語と学習記録は置き換わる。続ける？`)) return;
-    state = { version: 1, words: importedWords, sessions: importedSessions };
+    state = { version: 1, words: importedWords, sessions: importedSessions, exposure: importedExposure };
     saveState(); renderAll(); showToast(`${importedWords.length}語と学習記録を復元したよ。`); return;
   }
   const englishIndex = headers.findIndex((value) => ['english','word','英単語','英語'].includes(value));
