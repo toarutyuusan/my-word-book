@@ -349,7 +349,7 @@ function finishSession() {
   $('#resultBreakdown').innerHTML = groups.map(([key,label,count]) => {
     const words = results.filter((item) => item.rating === key).map((item) => state.words.find((word) => word.id === item.wordId)).filter(Boolean);
     const list = words.length ? `<div class="result-word-list hidden" id="resultWords-${key}"><div class="result-word-heading"><span>英語</span><span>日本語</span></div>${words.map((word) => `<div class="result-word-row"><span>${escapeHtml(word.english)}</span><span>${escapeHtml(word.japanese)}</span></div>`).join('')}</div>` : `<div class="result-word-list hidden" id="resultWords-${key}"><p>該当する単語はないよ。</p></div>`;
-    return `<div class="result-line"><span>${label}</span><strong><button class="result-expand" type="button" data-result-group="${key}" aria-expanded="false">〈</button> ${count}語</strong></div>${list}`;
+    return `<div class="result-line"><span>${label}</span><strong><button class="result-expand" type="button" data-result-group="${key}" aria-expanded="false" aria-label="${label}の単語一覧を開く"><span class="word-filter-chevron" aria-hidden="true"></span></button> ${count}語</strong></div>${list}`;
   }).join('') + `<div class="result-line"><span>今回の正解率</span><strong>${record.correct + record.wrong ? Math.round(record.correct / (record.correct + record.wrong) * 100) : '—'}${record.correct + record.wrong ? '%' : ''}</strong></div>`;
   currentSession = null;
   setView('result');
@@ -524,7 +524,7 @@ $('#resultBreakdown').addEventListener('click', (event) => {
   const opening = panel.classList.contains('hidden');
   panel.classList.toggle('hidden', !opening);
   button.setAttribute('aria-expanded', String(opening));
-  button.textContent = opening ? '⌄' : '〈';
+  button.setAttribute('aria-label', `${button.parentElement.textContent.trim().replace(/\d+語$/, '')}の単語一覧を${opening ? '閉じる' : '開く'}`);
 });
 $('#leaveStudyButton').addEventListener('click', () => { if (confirm('この学習を終了する？ここまでの判定は保存されているよ。')) { currentSession = null; setView('home'); } });
 $('#resultHomeButton').addEventListener('click', () => setView('home'));
