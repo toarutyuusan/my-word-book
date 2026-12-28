@@ -102,7 +102,17 @@
         </article>
 
         <div class="list-heading"><div><h2>登録済みの単語</h2><span class="subtle" id="wordListCount">0語</span></div><input id="wordSearch" class="search-input" type="search" placeholder="単語を検索" aria-label="単語を検索"></div>
-        <div id="wordList" class="word-list"></div>
+        <div class="word-browser">
+          <div class="word-list-column">
+            <div class="word-column-heading"><span>英語</span><span>日本語</span></div>
+            <div id="wordList" class="word-list"></div>
+          </div>
+          <aside class="word-filter-rail" aria-label="単語一覧の切り替え">
+            <button id="wordFilterToggle" class="word-filter-tab" type="button" aria-pressed="false" aria-label="直近7日間に間違えた単語を表示">
+              <span id="wordFilterLabel">忘れやすい単語</span><span class="word-filter-chevron" aria-hidden="true"></span>
+            </button>
+          </aside>
+        </div>
       </section>
 
       <section class="view" id="historyView">

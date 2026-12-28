@@ -4,3 +4,21 @@
 
 /* Additional study modes and result word lists */
 .test-mode{background:linear-gradient(145deg,#f2f0ff,#fff 72%);border-color:#e5e0ff}.test-mode .mode-icon{background:#eeeaff;color:#6b61c5}.test-mode .mode-tag{background:#eeeaff;color:#6b61c5}.study-phase-label{text-align:center;color:var(--blue);font-size:11px;margin:10px 0 -12px}.result-expand{border:0;background:transparent;color:var(--blue);font-size:18px;line-height:1;transform:rotate(90deg);padding:2px 5px;cursor:pointer;vertical-align:middle}.result-word-list{border-bottom:1px solid var(--line);padding:4px 0 10px}.result-word-heading,.result-word-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px 5px;font-size:11px}.result-word-heading{color:var(--muted);font-weight:700;border-bottom:1px solid var(--line)}.result-word-row span{overflow-wrap:anywhere}.result-word-list p{font-size:11px;color:var(--muted);margin:8px 5px}
+
+/* 単語一覧：英語・日本語の2列と、右端の固定フィルタータブ */
+.word-browser{display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:10px;align-items:stretch}
+.word-list-column,.word-browser .word-list{min-width:0}
+.word-column-heading{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:10px;padding:0 15px 7px;color:var(--muted);font-size:10px;font-weight:700}
+.word-column-heading span{min-width:0}
+.word-item .word-main{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:10px;align-items:baseline}
+.word-item .word-main strong,.word-item .word-main small{min-width:0;overflow-wrap:anywhere}
+.word-item .word-main small{margin-top:0}
+.word-item .word-meta{grid-column:1/-1}
+.word-filter-rail{position:relative;align-self:stretch}
+.word-filter-tab{position:sticky;top:34vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:42px;min-height:148px;padding:13px 8px;border:1px solid #dce4f5;border-radius:13px;background:#edf2ff;color:var(--blue);font-family:inherit;font-size:11px;font-weight:700;line-height:1.5;cursor:pointer;box-shadow:0 4px 14px rgba(37,53,88,.06)}
+.word-filter-tab span:first-child{writing-mode:vertical-rl;text-orientation:mixed;letter-spacing:.08em}
+.word-filter-chevron{width:8px;height:8px;border-right:1.7px solid currentColor;border-bottom:1.7px solid currentColor;transform:rotate(45deg);transition:transform .18s}
+.word-filter-tab[aria-pressed="true"]{background:#e8f4ef;border-color:#d4e9df;color:var(--green)}
+.word-filter-tab[aria-pressed="true"] .word-filter-chevron{transform:rotate(225deg)}
+.word-filter-tab:focus-visible{outline:3px solid rgba(69,105,212,.25);outline-offset:2px}
+@media(max-width:620px){.word-browser{grid-template-columns:minmax(0,1fr) 36px;gap:7px}.word-filter-tab{width:36px;min-height:138px;padding:11px 6px;font-size:10px;top:30vh}.word-browser .word-list{gap:8px}.word-column-heading{padding-left:12px;padding-right:12px;gap:8px}.word-item .word-main{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);column-gap:7px}.word-item{grid-template-columns:minmax(0,1fr) auto}}

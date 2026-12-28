@@ -23,6 +23,7 @@ let translationTimer = null;
 let translationController = null;
 let toastTimer = null;
 let translationWasEdited = false;
+let wordListMode = 'all';
 
 function saveState() {
   try {
@@ -95,12 +96,26 @@ function renderHome() {
   $('#startReviewButton').disabled = due.length === 0;
   $('#reviewTag').textContent = due.length ? `${due.length}語待ち` : '今はなし';
 }
+function recentlyWrongWords() {
+  const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  return state.words.filter((word) => (word.history || []).some((item) => {
+    if (item.result !== 'wrong' || !item.at) return false;
+    const timestamp = new Date(item.at).getTime();
+    return Number.isFinite(timestamp) && timestamp >= cutoff && timestamp <= Date.now();
+  }));
+}
 function renderWords() {
   const query = $('#wordSearch').value.trim().toLocaleLowerCase();
-  const words = state.words.filter((word) => `${word.english} ${word.japanese}`.toLocaleLowerCase().includes(query));
-  $('#wordListCount').textContent = `${state.words.length}語`;
+  const isWrongMode = wordListMode === 'wrong';
+  const sourceWords = isWrongMode ? recentlyWrongWords() : state.words;
+  const words = sourceWords.filter((word) => `${word.english} ${word.japanese}`.toLocaleLowerCase().includes(query));
+  $('#wordListCount').textContent = `${words.length}語`;
+  $('#wordFilterToggle').setAttribute('aria-pressed', String(isWrongMode));
+  $('#wordFilterToggle').setAttribute('aria-label', isWrongMode ? '全ての単語を表示' : '直近7日間に間違えた単語を表示');
+  $('#wordFilterLabel').textContent = isWrongMode ? '全ての単語' : '忘れやすい単語';
   if (!words.length) {
-    $('#wordList').innerHTML = `<div class="empty-state">${state.words.length ? '検索に一致する単語がないよ。' : 'まだ単語が登録されていないよ。<br>上のフォームから登録してね。'}</div>`;
+    const emptyText = query ? '検索に一致する単語がないよ。' : isWrongMode ? '直近7日間に間違えた単語はないよ。' : state.words.length ? '単語が見つからないよ。' : 'まだ単語が登録されていないよ。<br>上のフォームから登録してね。';
+    $('#wordList').innerHTML = `<div class="empty-state">${emptyText}</div>`;
     return;
   }
   $('#wordList').innerHTML = words.slice().sort((a,b) => a.english.localeCompare(b.english)).map((word) => {
@@ -426,6 +441,7 @@ $('#wordForm').addEventListener('submit', registerWord);
 $('#englishInput').addEventListener('input', () => { translationWasEdited = false; queueTranslation(); });
 $('#japaneseInput').addEventListener('input', () => { translationWasEdited = true; });
 $('#wordSearch').addEventListener('input', renderWords);
+$('#wordFilterToggle').addEventListener('click', () => { wordListMode = wordListMode === 'all' ? 'wrong' : 'all'; renderWords(); });
 $('#wordList').addEventListener('click', handleWordAction);
 $('#editForm').addEventListener('submit', saveEdit);
 $('#startNormalButton').addEventListener('click', () => startSession('normal'));
