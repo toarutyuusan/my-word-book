@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f7fb">
+  <meta name="description" content="自分専用の英単語学習帳。通常学習、復習学習、学習記録に対応。">
+  <title>MY WORD BOOK</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#home" aria-label="MY WORD BOOK ホーム">
+        <span class="brand-mark">M</span>
+        <span><strong>MY WORD BOOK</strong><small>PERSONAL VOCABULARY</small></span>
+      </a>
+      <button class="icon-button" id="settingsButton" aria-label="設定" title="設定">⚙</button>
+    </header>
+
+    <nav class="main-nav" aria-label="メインメニュー">
+      <button class="nav-button active" data-view="home">ホーム</button>
+      <button class="nav-button" data-view="words">単語管理</button>
+      <button class="nav-button" data-view="history">学習記録</button>
+    </nav>
+
+    <main id="appMain" tabindex="-1">
+      <section class="view active" id="homeView">
+        <div class="welcome-row">
+          <div>
+            <p class="eyebrow">YOUR STUDY SPACE</p>
+            <h1>今日の英単語</h1>
+            <p class="subtle">少しずつ覚えて、忘れる前に復習しよう。</p>
+          </div>
+          <div class="date-chip" id="todayLabel"></div>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card"><span class="stat-label">登録単語</span><strong id="homeWordCount">0</strong><span class="stat-unit">words</span></article>
+          <article class="stat-card"><span class="stat-label">復習待ち</span><strong id="homeDueCount">0</strong><span class="stat-unit">words</span></article>
+          <article class="stat-card"><span class="stat-label">覚え切れた</span><strong id="homeMasteredCount">0</strong><span class="stat-unit">words</span></article>
+        </div>
+
+        <article class="last-study-card">
+          <div class="last-study-icon">◷</div>
+          <div><span class="stat-label">前回の学習</span><strong id="lastStudyText">まだ学習していないよ</strong><small id="reviewPrompt">単語を登録して学習を始めよう。</small></div>
+        </article>
+
+        <div class="section-heading"><div><p class="eyebrow">CHOOSE A MODE</p><h2>学習を始める</h2></div></div>
+        <div class="mode-grid">
+          <article class="mode-card review-mode">
+            <div class="mode-top"><span class="mode-icon">↻</span><span class="mode-tag" id="reviewTag">復習</span></div>
+            <h3>復習学習</h3>
+            <p>復習期限が来た単語や、苦手な単語を優先して出題。</p>
+            <div class="mode-bottom"><span id="reviewDescription">復習待ち 0語</span><button class="primary-button" id="startReviewButton">始める <span>→</span></button></div>
+          </article>
+          <article class="mode-card normal-mode">
+            <div class="mode-top"><span class="mode-icon">▤</span><span class="mode-tag">いつでも</span></div>
+            <h3>通常学習</h3>
+            <p>覚え切れた単語を除き、登録した単語からランダムに出題。</p>
+            <div class="mode-bottom"><span id="normalDescription">学習対象 0語</span><button class="primary-button" id="startNormalButton">始める <span>→</span></button></div>
+          </article>
+        </div>
+
+        <div class="quick-actions">
+          <button class="secondary-button" data-view="words">＋ 単語を登録・管理</button>
+          <button class="text-button" id="homeBackupButton">CSVバックアップを書き出す</button>
+        </div>
+      </section>
+
+      <section class="view" id="wordsView">
+        <div class="page-heading"><p class="eyebrow">WORD LIBRARY</p><h1>単語管理</h1><p class="subtle">英単語を登録すると、日本語訳を自動で取得するよ。</p></div>
+        <article class="panel form-panel">
+          <div class="panel-heading"><div><h2>単語を登録</h2><p>英単語を入力すると翻訳候補が表示される。</p></div><span class="panel-symbol">＋</span></div>
+          <form id="wordForm">
+            <label for="englishInput">英単語</label>
+            <input id="englishInput" name="english" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例：introduce" required maxlength="120">
+            <div class="translation-status" id="translationStatus" aria-live="polite">英単語を入力すると自動翻訳するよ。</div>
+            <label for="japaneseInput">日本語訳</label>
+            <textarea id="japaneseInput" name="japanese" rows="2" placeholder="例：紹介する、導入する" required maxlength="500"></textarea>
+            <p class="field-hint">翻訳結果は編集できるよ。単語の意味が複数ある場合は「、」などで分けて登録してね。</p>
+            <button class="primary-button full-button" id="saveWordButton" type="submit">単語を登録する</button>
+          </form>
+        </article>
+
+        <article class="panel tools-panel">
+          <div class="panel-heading"><div><h2>CSVデータ</h2><p>単語リストの一括登録・バックアップ・復元。</p></div><span class="panel-symbol">⇅</span></div>
+          <div class="csv-actions">
+            <button class="secondary-button" id="exportButton">バックアップを書き出す</button>
+            <label class="secondary-button file-button" for="importInput">CSVを読み込む</label>
+            <input id="importInput" type="file" accept=".csv,text/csv" hidden>
+          </div>
+          <p class="field-hint">バックアップCSVを読み込むと、現在の単語・学習履歴を置き換えて復元するよ。英単語と日本語訳の2列のCSVは、既存データに追加登録するよ。</p>
+        </article>
+
+        <div class="list-heading"><div><h2>登録済みの単語</h2><span class="subtle" id="wordListCount">0語</span></div><input id="wordSearch" class="search-input" type="search" placeholder="単語を検索" aria-label="単語を検索"></div>
+        <div id="wordList" class="word-list"></div>
+      </section>
+
+      <section class="view" id="historyView">
+        <div class="page-heading"><p class="eyebrow">YOUR PROGRESS</p><h1>学習記録</h1><p class="subtle">これまでの学習状況を確認できるよ。</p></div>
+        <div class="stats-grid history-stats">
+          <article class="stat-card"><span class="stat-label">学習した単語</span><strong id="historyStudied">0</strong><span class="stat-unit">unique words</span></article>
+          <article class="stat-card"><span class="stat-label">正解数</span><strong id="historyCorrect">0</strong><span class="stat-unit">answers</span></article>
+          <article class="stat-card"><span class="stat-label">正解率</span><strong id="historyAccuracy">—</strong><span class="stat-unit">correct rate</span></article>
+        </div>
+        <article class="panel progress-panel"><div class="panel-heading"><div><h2>学習の累計</h2><p id="historySummary">まだ学習記録がないよ。</p></div></div><div class="progress-track"><div class="progress-fill" id="accuracyBar"></div></div><div class="progress-legend"><span>正解 <strong id="progressCorrect">0</strong></span><span>不正解 <strong id="progressWrong">0</strong></span><span>覚え切れた <strong id="progressMastered">0</strong></span></div></article>
+        <div class="list-heading"><div><h2>日ごとの記録</h2><span class="subtle">新しい順</span></div></div>
+        <div id="sessionList" class="session-list"></div>
+      </section>
+
+      <section class="view" id="studyView">
+        <div class="study-header"><button class="back-button" id="leaveStudyButton">← 戻る</button><span class="mode-tag" id="studyModeLabel">通常学習</span></div>
+        <div class="study-progress-row"><span id="questionNumber">QUESTION 1 / 10</span><span id="remainingCount">あと10問</span></div>
+        <div class="study-progress"><div id="studyProgressFill"></div></div>
+        <article class="question-card">
+          <p class="eyebrow">ENGLISH WORD</p>
+          <h1 id="questionWord">Introduce</h1>
+          <p class="question-hint">意味を思い出してから、答えを確認しよう。</p>
+          <button class="reveal-button" id="revealButton">答えを見る</button>
+          <div class="answer-area hidden" id="answerArea"><span>日本語訳</span><strong id="questionAnswer"></strong></div>
+        </article>
+        <div class="self-check hidden" id="selfCheck">
+          <p>自分の答えに近いものを選んでね。</p>
+          <button class="rating-button correct-button" data-rating="correct"><span>○</span><span><strong>正解</strong><small>意味を思い出せた</small></span></button>
+          <button class="rating-button wrong-button" data-rating="wrong"><span>×</span><span><strong>不正解</strong><small>思い出せなかった</small></span></button>
+          <button class="rating-button mastered-button" data-rating="mastered"><span>✓</span><span><strong>覚え切れた</strong><small>今後の出題から除外</small></span></button>
+        </div>
+        <div class="study-footnote">※「覚え切れた」単語は、単語管理から学習対象に戻せるよ。</div>
+      </section>
+
+      <section class="view" id="resultView">
+        <div class="result-intro"><div class="result-check">✓</div><p class="eyebrow">SESSION COMPLETE</p><h1>今回の学習結果</h1><p class="subtle" id="resultModeText">通常学習が終了したよ。</p></div>
+        <div class="result-grid">
+          <article class="stat-card"><span class="stat-label">出題数</span><strong id="resultTotal">0</strong></article>
+          <article class="stat-card"><span class="stat-label">正解</span><strong id="resultCorrect">0</strong></article>
+          <article class="stat-card"><span class="stat-label">不正解</span><strong id="resultWrong">0</strong></article>
+        </div>
+        <article class="panel result-detail"><h2>今回の記録</h2><div id="resultBreakdown"></div></article>
+        <button class="primary-button full-button" id="resultHomeButton">ホームに戻る</button>
+        <button class="secondary-button full-button" id="resultReviewButton">復習学習をする</button>
+      </section>
+    </main>
+
+    <footer class="app-footer">MY WORD BOOK <span>・</span> データはこのブラウザ内に保存されるよ。</footer>
+  </div>
+
+  <dialog id="editDialog" class="modal">
+    <form method="dialog" id="editForm">
+      <div class="modal-heading"><div><p class="eyebrow">EDIT WORD</p><h2>単語を編集</h2></div><button class="icon-button" value="cancel" aria-label="閉じる">×</button></div>
+      <input type="hidden" id="editId">
+      <label for="editEnglish">英単語</label><input id="editEnglish" required maxlength="120" autocomplete="off">
+      <label for="editJapanese">日本語訳</label><textarea id="editJapanese" rows="3" required maxlength="500"></textarea>
+      <div class="modal-actions"><button class="secondary-button" value="cancel">キャンセル</button><button class="primary-button" id="editSaveButton" value="save">保存する</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="settingsDialog" class="modal">
+    <form method="dialog">
+      <div class="modal-heading"><div><p class="eyebrow">SETTINGS</p><h2>設定</h2></div><button class="icon-button" value="cancel" aria-label="閉じる">×</button></div>
+      <p class="subtle">学習データはこのブラウザの中に保存されるよ。定期的にCSVバックアップを書き出してね。</p>
+      <div class="settings-actions"><button class="secondary-button" id="settingsExportButton" type="button">CSVバックアップを書き出す</button><button class="danger-button" id="resetDataButton" type="button">すべてのデータを削除</button></div>
+      <p class="field-hint">自動翻訳にはMyMemoryの翻訳APIを使用するよ。入力した英単語は翻訳のため外部サービスに送信されるよ。</p>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>

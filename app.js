@@ -1,0 +1,418 @@
+'use strict';
+
+const STORAGE_KEY = 'my-word-book-v1';
+const REVIEW_INTERVAL_HOURS = [24, 72, 168, 336, 720];
+const WRONG_REVIEW_MINUTES = 10;
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+function makeId() {
+  return (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+function freshState() { return { version: 1, words: [], sessions: [] }; }
+function loadState() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (parsed && Array.isArray(parsed.words) && Array.isArray(parsed.sessions)) return parsed;
+  } catch (error) { console.warn('保存データを読み込めませんでした。', error); }
+  return freshState();
+}
+let state = loadState();
+let currentSession = null;
+let translationTimer = null;
+let translationController = null;
+let toastTimer = null;
+let translationWasEdited = false;
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
+  } catch (error) {
+    showToast('保存できなかったよ。CSVバックアップを確認してね。');
+    console.error(error);
+    return false;
+  }
+}
+function showToast(message) {
+  const toast = $('#toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+}
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+}
+function formatDate(value, withTime = false) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('ja-JP', withTime ? { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' } : { year: 'numeric', month: 'numeric', day: 'numeric' }).format(date);
+}
+function todayKey(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+function activeWords() { return state.words.filter((word) => word.status !== 'mastered'); }
+function dueWords() { return activeWords().filter((word) => word.dueAt && new Date(word.dueAt).getTime() <= Date.now()); }
+function wordStatusLabel(word) {
+  if (word.status === 'mastered') return '覚え切れた';
+  if (!word.lastReviewedAt) return '未学習';
+  if (word.dueAt && new Date(word.dueAt).getTime() <= Date.now()) return '復習期限';
+  return '学習中';
+}
+function setView(view) {
+  $$('.view').forEach((section) => section.classList.toggle('active', section.id === `${view}View`));
+  $$('.nav-button').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
+  $('#appMain').focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (view === 'home') renderHome();
+  if (view === 'words') renderWords();
+  if (view === 'history') renderHistory();
+}
+function renderHome() {
+  const due = dueWords();
+  $('#todayLabel').textContent = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' }).format(new Date());
+  $('#homeWordCount').textContent = state.words.length;
+  $('#homeDueCount').textContent = due.length;
+  $('#homeMasteredCount').textContent = state.words.filter((word) => word.status === 'mastered').length;
+  const last = state.sessions[state.sessions.length - 1];
+  if (last) {
+    const elapsed = Math.max(0, Date.now() - new Date(last.date).getTime());
+    const hours = Math.floor(elapsed / 3600000);
+    const days = Math.floor(hours / 24);
+    let ago = days > 0 ? `${days}日` : hours > 0 ? `${hours}時間` : `${Math.max(1, Math.floor(elapsed / 60000))}分`;
+    $('#lastStudyText').textContent = `${formatDate(last.date, true)}（${ago}前）`;
+    $('#reviewPrompt').textContent = due.length ? `復習期限が来た単語が${due.length}語あるよ。` : '復習期限が来た単語はないよ。';
+  } else {
+    $('#lastStudyText').textContent = 'まだ学習していないよ';
+    $('#reviewPrompt').textContent = state.words.length ? '単語を登録して学習を始めよう。' : 'まずは単語を登録してみよう。';
+  }
+  $('#reviewDescription').textContent = `復習待ち ${due.length}語`;
+  $('#normalDescription').textContent = `学習対象 ${activeWords().length}語`;
+  $('#startReviewButton').disabled = due.length === 0;
+  $('#reviewTag').textContent = due.length ? `${due.length}語待ち` : '今はなし';
+}
+function renderWords() {
+  const query = $('#wordSearch').value.trim().toLocaleLowerCase();
+  const words = state.words.filter((word) => `${word.english} ${word.japanese}`.toLocaleLowerCase().includes(query));
+  $('#wordListCount').textContent = `${state.words.length}語`;
+  if (!words.length) {
+    $('#wordList').innerHTML = `<div class="empty-state">${state.words.length ? '検索に一致する単語がないよ。' : 'まだ単語が登録されていないよ。<br>上のフォームから登録してね。'}</div>`;
+    return;
+  }
+  $('#wordList').innerHTML = words.slice().sort((a,b) => a.english.localeCompare(b.english)).map((word) => {
+    const status = wordStatusLabel(word);
+    const next = word.dueAt && word.status !== 'mastered' ? `・次回 ${formatDate(word.dueAt, true)}` : '';
+    return `<article class="word-item"><div class="word-main"><strong>${escapeHtml(word.english)}</strong><small>${escapeHtml(word.japanese)}</small><span class="word-meta">${escapeHtml(status)}${escapeHtml(next)} ・ 正解 ${word.correctCount || 0} / 不正解 ${word.wrongCount || 0}</span></div><div class="word-actions">${word.status === 'mastered' ? `<button class="mini-button reactivate" data-action="reactivate" data-id="${escapeHtml(word.id)}">戻す</button>` : ''}<button class="mini-button" data-action="edit" data-id="${escapeHtml(word.id)}">編集</button><button class="mini-button danger" data-action="delete" data-id="${escapeHtml(word.id)}">削除</button></div></article>`;
+  }).join('');
+}
+function renderHistory() {
+  const allHistory = state.words.flatMap((word) => (word.history || []).map((item) => ({ ...item, wordId: word.id })));
+  const correct = allHistory.filter((item) => item.result === 'correct').length;
+  const wrong = allHistory.filter((item) => item.result === 'wrong').length;
+  const mastered = allHistory.filter((item) => item.result === 'mastered').length;
+  const attempts = correct + wrong;
+  const accuracy = attempts ? Math.round(correct / attempts * 100) : null;
+  const studied = new Set(allHistory.map((item) => item.wordId)).size;
+  $('#historyStudied').textContent = studied;
+  $('#historyCorrect').textContent = correct;
+  $('#historyAccuracy').textContent = accuracy === null ? '—' : `${accuracy}%`;
+  $('#historySummary').textContent = `${attempts + mastered}回の判定・${state.sessions.length}回の学習を記録しているよ。`;
+  $('#progressCorrect').textContent = correct;
+  $('#progressWrong').textContent = wrong;
+  $('#progressMastered').textContent = mastered;
+  $('#accuracyBar').style.width = `${accuracy ?? 0}%`;
+  const sessions = state.sessions.slice().reverse();
+  $('#sessionList').innerHTML = sessions.length ? sessions.map((session) => `<article class="session-item"><div><strong>${escapeHtml(formatDate(session.date, true))} ・ ${session.mode === 'review' ? '復習学習' : '通常学習'}</strong><small>${session.total}問 ・ 覚え切れた ${session.mastered}語</small></div><div class="session-result">正解 ${session.correct} / 不正解 ${session.wrong}</div></article>`).join('') : '<div class="empty-state">まだ学習記録がないよ。<br>学習を終えると、ここに記録されるよ。</div>';
+}
+
+async function translateEnglish(text) {
+  const params = new URLSearchParams({ q: text, langpair: 'en|ja', mt: '1' });
+  const response = await fetch(`https://api.mymemory.translated.net/get?${params.toString()}`, { signal: translationController.signal, headers: { Accept: 'application/json' } });
+  if (!response.ok) throw new Error(`翻訳サービスの応答: ${response.status}`);
+  const data = await response.json();
+  if (Number(data.responseStatus) !== 200 || data.quotaFinished) throw new Error(data.responseDetails || '翻訳の利用上限に達した可能性があるよ。');
+  const result = String(data.responseData?.translatedText || '').trim();
+  if (!result || /MYMEMORY WARNING/i.test(result)) throw new Error('翻訳候補を取得できなかったよ。');
+  return result;
+}
+function queueTranslation() {
+  clearTimeout(translationTimer);
+  if (translationController) translationController.abort();
+  const english = $('#englishInput').value.trim();
+  if (!english) { $('#translationStatus').textContent = '英単語を入力すると自動翻訳するよ。'; return; }
+  if (translationWasEdited) { $('#translationStatus').textContent = '日本語訳を手動編集済み。必要ならそのまま使えるよ。'; return; }
+  $('#translationStatus').textContent = '入力が終わると自動翻訳するよ…';
+  translationTimer = setTimeout(async () => {
+    translationController = new AbortController();
+    $('#translationStatus').textContent = '翻訳中…';
+    $('#translationStatus').className = 'translation-status loading';
+    try {
+      const translated = await translateEnglish(english);
+      if ($('#englishInput').value.trim() !== english) return;
+      if (!translationWasEdited) $('#japaneseInput').value = translated;
+      $('#translationStatus').textContent = '翻訳候補を入力したよ。意味を確認してね。';
+      $('#translationStatus').className = 'translation-status';
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      $('#translationStatus').textContent = '自動翻訳できなかったよ。日本語訳を手入力してね。';
+      $('#translationStatus').className = 'translation-status error';
+    }
+  }, 650);
+}
+function normalizeEnglish(value) { return value.trim().toLocaleLowerCase().replace(/\s+/g, ' '); }
+function addWord(english, japanese) {
+  const normalized = normalizeEnglish(english);
+  const existing = state.words.find((word) => normalizeEnglish(word.english) === normalized);
+  if (existing) return { added: false, existing };
+  state.words.push({ id: makeId(), english: english.trim(), japanese: japanese.trim(), status: 'new', createdAt: new Date().toISOString(), dueAt: null, intervalStep: -1, correctCount: 0, wrongCount: 0, lastReviewedAt: null, history: [] });
+  return { added: true };
+}
+function registerWord(event) {
+  event.preventDefault();
+  const english = $('#englishInput').value.trim();
+  const japanese = $('#japaneseInput').value.trim();
+  if (!english || !japanese) return;
+  const result = addWord(english, japanese);
+  if (!result.added) {
+    const useExisting = confirm(`「${result.existing.english}」はすでに登録されているよ。既存の単語を編集する？`);
+    if (useExisting) openEdit(result.existing.id);
+    return;
+  }
+  saveState();
+  $('#wordForm').reset();
+  translationWasEdited = false;
+  $('#translationStatus').textContent = '英単語を入力すると自動翻訳するよ。';
+  showToast('単語を登録したよ。');
+  renderWords(); renderHome();
+}
+function openEdit(id) {
+  const word = state.words.find((item) => item.id === id);
+  if (!word) return;
+  $('#editId').value = word.id;
+  $('#editEnglish').value = word.english;
+  $('#editJapanese').value = word.japanese;
+  $('#editDialog').showModal();
+}
+function saveEdit(event) {
+  event.preventDefault();
+  const word = state.words.find((item) => item.id === $('#editId').value);
+  const english = $('#editEnglish').value.trim();
+  const japanese = $('#editJapanese').value.trim();
+  if (!word || !english || !japanese) return;
+  const duplicate = state.words.find((item) => item.id !== word.id && normalizeEnglish(item.english) === normalizeEnglish(english));
+  if (duplicate) { showToast('同じ英単語がすでに登録されているよ。'); return; }
+  word.english = english; word.japanese = japanese;
+  saveState(); $('#editDialog').close(); renderWords(); showToast('変更を保存したよ。');
+}
+function handleWordAction(event) {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const { action, id } = button.dataset;
+  const word = state.words.find((item) => item.id === id);
+  if (!word) return;
+  if (action === 'edit') openEdit(id);
+  if (action === 'delete' && confirm(`「${word.english}」を削除する？学習履歴も削除されるよ。`)) {
+    state.words = state.words.filter((item) => item.id !== id); saveState(); renderWords(); renderHome(); renderHistory(); showToast('単語を削除したよ。');
+  }
+  if (action === 'reactivate') {
+    word.status = 'new'; word.dueAt = null; word.intervalStep = -1; word.lastReviewedAt = null; saveState(); renderWords(); renderHome(); showToast('学習対象に戻したよ。');
+  }
+}
+
+function sampleWords(words, count) {
+  const copy = words.slice();
+  for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; }
+  return copy.slice(0, count);
+}
+function startSession(mode) {
+  let candidates = mode === 'review' ? dueWords().sort((a,b) => (b.wrongCount - a.wrongCount) || (new Date(a.dueAt) - new Date(b.dueAt))) : sampleWords(activeWords(), 100000);
+  if (mode === 'normal') candidates = candidates.slice(0, 10);
+  else candidates = candidates.slice(0, 10);
+  if (!candidates.length) { showToast(mode === 'review' ? '今は復習期限の単語がないよ。' : '先に単語を登録してね。'); return; }
+  currentSession = { mode, wordIds: candidates.map((word) => word.id), index: 0, results: [], revealed: false, startedAt: new Date().toISOString() };
+  renderQuestion(); setView('study');
+}
+function renderQuestion() {
+  if (!currentSession) return;
+  const word = state.words.find((item) => item.id === currentSession.wordIds[currentSession.index]);
+  if (!word) { finishSession(); return; }
+  const current = currentSession.index + 1;
+  const total = currentSession.wordIds.length;
+  $('#studyModeLabel').textContent = currentSession.mode === 'review' ? '復習学習' : '通常学習';
+  $('#questionNumber').textContent = `QUESTION ${current} / ${total}`;
+  $('#remainingCount').textContent = `あと${total - current + 1}問`;
+  $('#studyProgressFill').style.width = `${(currentSession.index / total) * 100}%`;
+  $('#questionWord').textContent = word.english;
+  $('#questionAnswer').textContent = word.japanese;
+  $('#answerArea').classList.add('hidden');
+  $('#selfCheck').classList.add('hidden');
+  $('#revealButton').classList.remove('hidden');
+  currentSession.revealed = false;
+}
+function revealAnswer() {
+  if (!currentSession) return;
+  currentSession.revealed = true;
+  $('#answerArea').classList.remove('hidden');
+  $('#selfCheck').classList.remove('hidden');
+  $('#revealButton').classList.add('hidden');
+}
+function rateCurrentWord(rating) {
+  if (!currentSession || !currentSession.revealed) return;
+  const word = state.words.find((item) => item.id === currentSession.wordIds[currentSession.index]);
+  if (!word) return;
+  const now = new Date();
+  if (!Array.isArray(word.history)) word.history = [];
+  word.history.push({ at: now.toISOString(), result: rating, mode: currentSession.mode });
+  word.lastReviewedAt = now.toISOString();
+  if (rating === 'correct') {
+    word.correctCount = (word.correctCount || 0) + 1;
+    word.status = 'learning';
+    word.intervalStep = Math.min((word.intervalStep ?? -1) + 1, REVIEW_INTERVAL_HOURS.length - 1);
+    word.dueAt = new Date(now.getTime() + REVIEW_INTERVAL_HOURS[word.intervalStep] * 3600000).toISOString();
+  } else if (rating === 'wrong') {
+    word.wrongCount = (word.wrongCount || 0) + 1;
+    word.status = 'learning';
+    word.intervalStep = -1;
+    word.dueAt = new Date(now.getTime() + WRONG_REVIEW_MINUTES * 60000).toISOString();
+  } else if (rating === 'mastered') {
+    word.status = 'mastered';
+    word.dueAt = null;
+  }
+  currentSession.results.push({ wordId: word.id, rating });
+  saveState();
+  currentSession.index += 1;
+  if (currentSession.index >= currentSession.wordIds.length) finishSession();
+  else renderQuestion();
+}
+function finishSession() {
+  if (!currentSession) return;
+  const results = currentSession.results;
+  const record = {
+    id: makeId(), date: new Date().toISOString(), mode: currentSession.mode, total: results.length,
+    correct: results.filter((item) => item.rating === 'correct').length,
+    wrong: results.filter((item) => item.rating === 'wrong').length,
+    mastered: results.filter((item) => item.rating === 'mastered').length,
+    results
+  };
+  state.sessions.push(record); saveState();
+  $('#resultModeText').textContent = `${record.mode === 'review' ? '復習学習' : '通常学習'}が終了したよ。`;
+  $('#resultTotal').textContent = record.total;
+  $('#resultCorrect').textContent = record.correct;
+  $('#resultWrong').textContent = record.wrong;
+  $('#resultBreakdown').innerHTML = `<div class="result-line"><span>正解</span><strong>${record.correct}語</strong></div><div class="result-line"><span>不正解</span><strong>${record.wrong}語</strong></div><div class="result-line"><span>覚え切れた</span><strong>${record.mastered}語</strong></div><div class="result-line"><span>今回の正解率</span><strong>${record.correct + record.wrong ? Math.round(record.correct / (record.correct + record.wrong) * 100) : '—'}${record.correct + record.wrong ? '%' : ''}</strong></div>`;
+  currentSession = null;
+  setView('result');
+}
+
+function csvEscape(value) {
+  const text = String(value ?? '');
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+function makeBackupCsv() {
+  const headers = ['record_type','id','english','japanese','status','created_at','due_at','interval_step','correct_count','wrong_count','last_reviewed_at','history_json','session_date','session_mode','session_total','session_correct','session_wrong','session_mastered','session_results_json'];
+  const rows = [headers];
+  state.words.forEach((word) => rows.push(['word',word.id,word.english,word.japanese,word.status,word.createdAt,word.dueAt,word.intervalStep,word.correctCount,word.wrongCount,word.lastReviewedAt,JSON.stringify(word.history || []),'','','','','','','']));
+  state.sessions.forEach((session) => rows.push(['session',session.id,'','','','','','','','','','',session.date,session.mode,session.total,session.correct,session.wrong,session.mastered,JSON.stringify(session.results || [])]));
+  return '\uFEFF' + rows.map((row) => row.map(csvEscape).join(',')).join('\r\n');
+}
+function downloadBackup() {
+  const blob = new Blob([makeBackupCsv()], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a'); anchor.href = url; anchor.download = `my-word-book-backup-${todayKey()}.csv`; document.body.appendChild(anchor); anchor.click(); anchor.remove(); URL.revokeObjectURL(url);
+  showToast('CSVバックアップを書き出したよ。');
+}
+function parseCsv(text) {
+  const rows = []; let row = []; let cell = ''; let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quoted) {
+      if (char === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (char === '"') quoted = false;
+      else cell += char;
+    } else if (char === '"' && cell === '') quoted = true;
+    else if (char === ',') { row.push(cell); cell = ''; }
+    else if (char === '\n') { row.push(cell.replace(/\r$/, '')); rows.push(row); row = []; cell = ''; }
+    else cell += char;
+  }
+  if (cell.length || row.length) { row.push(cell.replace(/\r$/, '')); rows.push(row); }
+  return rows.filter((item) => item.some((value) => value !== ''));
+}
+function parseJsonOr(value, fallback) { try { return value ? JSON.parse(value) : fallback; } catch { return fallback; } }
+async function importCsv(file) {
+  const text = (await file.text()).replace(/^\uFEFF/, '');
+  const rows = parseCsv(text);
+  if (rows.length < 2) { showToast('CSVに読み込めるデータがないよ。'); return; }
+  const headers = rows[0].map((value) => value.trim().toLowerCase());
+  const typeIndex = headers.indexOf('record_type');
+  if (typeIndex >= 0) {
+    const col = (name) => headers.indexOf(name);
+    const importedWords = []; const importedSessions = [];
+    for (const row of rows.slice(1)) {
+      if (row[typeIndex] === 'word') {
+        const english = row[col('english')] || ''; const japanese = row[col('japanese')] || '';
+        if (!english.trim() || !japanese.trim()) continue;
+        importedWords.push({
+          id: row[col('id')] || makeId(), english, japanese,
+          status: ['new','learning','mastered'].includes(row[col('status')]) ? row[col('status')] : 'new',
+          createdAt: row[col('created_at')] || new Date().toISOString(), dueAt: row[col('due_at')] || null,
+          intervalStep: Number(row[col('interval_step')] ?? -1), correctCount: Number(row[col('correct_count')] || 0),
+          wrongCount: Number(row[col('wrong_count')] || 0), lastReviewedAt: row[col('last_reviewed_at')] || null,
+          history: parseJsonOr(row[col('history_json')], [])
+        });
+      } else if (row[typeIndex] === 'session') {
+        importedSessions.push({ id: row[col('id')] || makeId(), date: row[col('session_date')] || new Date().toISOString(), mode: row[col('session_mode')] === 'review' ? 'review' : 'normal', total: Number(row[col('session_total')] || 0), correct: Number(row[col('session_correct')] || 0), wrong: Number(row[col('session_wrong')] || 0), mastered: Number(row[col('session_mastered')] || 0), results: parseJsonOr(row[col('session_results_json')], []) });
+      }
+    }
+    if (!confirm(`バックアップを復元するよ。現在の${state.words.length}語の単語と学習記録は置き換わる。続ける？`)) return;
+    state = { version: 1, words: importedWords, sessions: importedSessions };
+    saveState(); renderAll(); showToast(`${importedWords.length}語と学習記録を復元したよ。`); return;
+  }
+  const englishIndex = headers.findIndex((value) => ['english','word','英単語','英語'].includes(value));
+  const japaneseIndex = headers.findIndex((value) => ['japanese','translation','meaning','日本語訳','日本語','意味'].includes(value));
+  const start = englishIndex >= 0 && japaneseIndex >= 0 ? 1 : 0;
+  const eIndex = englishIndex >= 0 ? englishIndex : 0;
+  const jIndex = japaneseIndex >= 0 ? japaneseIndex : 1;
+  let added = 0; let duplicates = 0;
+  for (const row of rows.slice(start)) {
+    const english = (row[eIndex] || '').trim(); const japanese = (row[jIndex] || '').trim();
+    if (!english || !japanese) continue;
+    const result = addWord(english, japanese);
+    if (result.added) added++; else duplicates++;
+  }
+  saveState(); renderAll(); showToast(`${added}語を追加したよ${duplicates ? `（重複 ${duplicates}語はスキップ）` : ''}。`);
+}
+function renderAll() { renderHome(); renderWords(); renderHistory(); }
+
+// Navigation and controls
+$$('.nav-button').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view)));
+$$('[data-view="words"].secondary-button').forEach((button) => button.addEventListener('click', () => setView('words')));
+$('#wordForm').addEventListener('submit', registerWord);
+$('#englishInput').addEventListener('input', () => { translationWasEdited = false; queueTranslation(); });
+$('#japaneseInput').addEventListener('input', () => { translationWasEdited = true; });
+$('#wordSearch').addEventListener('input', renderWords);
+$('#wordList').addEventListener('click', handleWordAction);
+$('#editForm').addEventListener('submit', saveEdit);
+$('#startNormalButton').addEventListener('click', () => startSession('normal'));
+$('#startReviewButton').addEventListener('click', () => startSession('review'));
+$('#revealButton').addEventListener('click', revealAnswer);
+$$('.rating-button').forEach((button) => button.addEventListener('click', () => rateCurrentWord(button.dataset.rating)));
+$('#leaveStudyButton').addEventListener('click', () => { if (confirm('この学習を終了する？ここまでの判定は保存されているよ。')) { currentSession = null; setView('home'); } });
+$('#resultHomeButton').addEventListener('click', () => setView('home'));
+$('#resultReviewButton').addEventListener('click', () => { setView('home'); startSession('review'); });
+$('#exportButton').addEventListener('click', downloadBackup);
+$('#homeBackupButton').addEventListener('click', downloadBackup);
+$('#settingsExportButton').addEventListener('click', downloadBackup);
+$('#importInput').addEventListener('change', async (event) => { const file = event.target.files?.[0]; if (file) { try { await importCsv(file); } catch (error) { console.error(error); showToast('CSVを読み込めなかったよ。形式を確認してね。'); } } event.target.value = ''; });
+$('#settingsButton').addEventListener('click', () => $('#settingsDialog').showModal());
+$('#resetDataButton').addEventListener('click', () => {
+  if (confirm('本当にすべての単語と学習記録を削除する？この操作は取り消せないよ。')) {
+    state = freshState(); saveState(); $('#settingsDialog').close(); renderAll(); setView('home'); showToast('すべてのデータを削除したよ。');
+  }
+});
+
+renderAll();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('Service Workerを登録できませんでした。', error)));
+}
