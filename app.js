@@ -432,6 +432,62 @@ async function importCsv(file) {
   }
   saveState(); renderAll(); showToast(`${added}語を追加したよ${duplicates ? `（重複 ${duplicates}語はスキップ）` : ''}。`);
 }
+
+let batchDraft = [];
+function parseBatchText(raw) {
+  const text = raw.replace(/^\uFEFF/, '').trim();
+  if (!text) return [];
+  let rows;
+  if (text.includes('\t')) {
+    rows = text.split(/\r?\n/).map((line) => {
+      const index = line.indexOf('\t');
+      return index < 0 ? [line.trim(), ''] : [line.slice(0, index).trim(), line.slice(index + 1).trim()];
+    });
+  } else {
+    rows = parseCsv(text);
+  }
+  if (!rows.length) return [];
+  const first = rows[0].map((value) => String(value || '').trim().toLowerCase());
+  const hasHeader = first.some((value) => ['english','word','英単語','英語'].includes(value)) || first.some((value) => ['japanese','translation','meaning','日本語訳','日本語','意味'].includes(value));
+  const eIndex = Math.max(0, first.findIndex((value) => ['english','word','英単語','英語'].includes(value)));
+  const jFound = first.findIndex((value) => ['japanese','translation','meaning','日本語訳','日本語','意味'].includes(value));
+  const jIndex = jFound >= 0 ? jFound : 1;
+  return rows.slice(hasHeader ? 1 : 0).map((row) => ({ english: String(row[eIndex] || '').trim(), japanese: String(row[jIndex] || '').trim() })).filter((item) => item.english || item.japanese);
+}
+function renderBatchPreview() {
+  $('#batchPreviewCount').textContent = `${batchDraft.length}語`;
+  $('#batchRows').innerHTML = batchDraft.map((item, index) => `<div class="batch-row" data-index="${index}"><input class="batch-english" aria-label="英単語 ${index + 1}" value="${escapeHtml(item.english)}" maxlength="120"><textarea class="batch-japanese" aria-label="日本語訳 ${index + 1}" rows="2" maxlength="500">${escapeHtml(item.japanese)}</textarea><button class="mini-button danger batch-remove" type="button" aria-label="${index + 1}行目を削除">削除</button></div>`).join('');
+  $('#batchPreview').classList.toggle('hidden', batchDraft.length === 0);
+}
+function prepareBatchPreview() {
+  batchDraft = parseBatchText($('#batchPasteInput').value);
+  if (!batchDraft.length) { showToast('英単語と日本語訳の一覧を貼り付けてね。'); return; }
+  const valid = batchDraft.filter((item) => item.english && item.japanese);
+  const invalid = batchDraft.length - valid.length;
+  batchDraft = valid;
+  if (!batchDraft.length) { showToast('英単語と日本語訳が両方ある行が見つからなかったよ。'); return; }
+  renderBatchPreview();
+  if (invalid) showToast(`${invalid}行は英語または日本語訳が空なので除外したよ。`);
+}
+function commitBatchImport() {
+  const rows = $$('#batchRows .batch-row').map((row) => ({ english: row.querySelector('.batch-english').value.trim(), japanese: row.querySelector('.batch-japanese').value.trim() })).filter((item) => item.english && item.japanese);
+  if (!rows.length) { showToast('登録できる単語がないよ。'); return; }
+  const unique = new Set();
+  let added = 0; let duplicates = 0; let invalid = 0;
+  for (const item of rows) {
+    const key = normalizeEnglish(item.english);
+    if (!key || !item.japanese) { invalid++; continue; }
+    if (unique.has(key)) { duplicates++; continue; }
+    unique.add(key);
+    const result = addWord(item.english, item.japanese);
+    if (result.added) added++; else duplicates++;
+  }
+  if (!added) { showToast(`新しく登録できる単語はなかったよ（重複 ${duplicates}語）。`); return; }
+  saveState(); renderAll();
+  $('#batchPasteInput').value = ''; batchDraft = []; renderBatchPreview();
+  showToast(`${added}語を登録したよ${duplicates ? `（重複 ${duplicates}語はスキップ）` : ''}${invalid ? `（不備 ${invalid}行）` : ''}。`);
+}
+
 function renderAll() { renderHome(); renderWords(); renderHistory(); }
 
 // Navigation and controls
@@ -441,6 +497,18 @@ $('#wordForm').addEventListener('submit', registerWord);
 $('#englishInput').addEventListener('input', () => { translationWasEdited = false; queueTranslation(); });
 $('#japaneseInput').addEventListener('input', () => { translationWasEdited = true; });
 $('#wordSearch').addEventListener('input', renderWords);
+
+$('#batchPreviewButton').addEventListener('click', prepareBatchPreview);
+$('#batchCancelButton').addEventListener('click', () => { batchDraft = []; renderBatchPreview(); });
+$('#batchImportButton').addEventListener('click', commitBatchImport);
+$('#batchRows').addEventListener('click', (event) => {
+  const button = event.target.closest('.batch-remove');
+  if (!button) return;
+  const row = button.closest('.batch-row');
+  batchDraft.splice(Number(row.dataset.index), 1);
+  renderBatchPreview();
+});
+
 $('#wordFilterToggle').addEventListener('click', () => { wordListMode = wordListMode === 'all' ? 'wrong' : 'all'; renderWords(); });
 $('#wordList').addEventListener('click', handleWordAction);
 $('#editForm').addEventListener('submit', saveEdit);

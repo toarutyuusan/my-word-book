@@ -101,6 +101,21 @@
           <p class="field-hint">バックアップCSVを読み込むと、現在の単語・学習履歴を置き換えて復元するよ。英単語と日本語訳の2列のCSVは、既存データに追加登録するよ。</p>
         </article>
 
+        <article class="panel batch-panel">
+          <div class="panel-heading"><div><h2>翻訳済み単語を一括登録</h2><p>ChatGPTで確認した英単語・日本語訳を貼り付けて、登録前に最終確認できるよ。</p></div><span class="panel-symbol">＋</span></div>
+          <label for="batchPasteInput">英単語と日本語訳（タブ区切り・CSV対応）</label>
+          <textarea id="batchPasteInput" rows="5" placeholder="abandon	捨てる、見捨てる
+achieve	達成する
+convince	納得させる"></textarea>
+          <p class="field-hint">1行につき1単語。左列が英単語、右列が日本語訳。ChatGPTの一覧をそのまま貼り付けられるよ。</p>
+          <button class="secondary-button full-button" id="batchPreviewButton" type="button">登録前の一覧を確認</button>
+          <div id="batchPreview" class="batch-preview hidden">
+            <div class="batch-preview-top"><strong id="batchPreviewCount">0語</strong><span class="subtle">必要なら下の欄で修正してね。</span></div>
+            <div id="batchRows" class="batch-rows"></div>
+            <div class="batch-actions"><button class="secondary-button" id="batchCancelButton" type="button">やめる</button><button class="primary-button" id="batchImportButton" type="button">この内容で一括登録</button></div>
+          </div>
+        </article>
+
         <div class="list-heading"><div><h2>登録済みの単語</h2><span class="subtle" id="wordListCount">0語</span></div><input id="wordSearch" class="search-input" type="search" placeholder="単語を検索" aria-label="単語を検索"></div>
         <div class="word-browser">
           <div class="word-list-column">
