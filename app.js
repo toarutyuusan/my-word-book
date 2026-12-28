@@ -2,7 +2,7 @@
 
 const STORAGE_KEY = 'my-word-book-v1';
 const REVIEW_INTERVAL_HOURS = [24, 72, 168, 336, 720];
-const WRONG_REVIEW_MINUTES = 10;
+const WRONG_REVIEW_HOURS = 4;
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => Array.from(document.querySelectorAll(selector));
 
@@ -90,6 +90,8 @@ function renderHome() {
   }
   $('#reviewDescription').textContent = `復習待ち ${due.length}語`;
   $('#normalDescription').textContent = `学習対象 ${activeWords().length}語`;
+  $('#testDescription').textContent = `全登録単語 ${state.words.length}語`;
+  $('#startTestButton').disabled = state.words.length === 0;
   $('#startReviewButton').disabled = due.length === 0;
   $('#reviewTag').textContent = due.length ? `${due.length}語待ち` : '今はなし';
 }
@@ -124,7 +126,7 @@ function renderHistory() {
   $('#progressMastered').textContent = mastered;
   $('#accuracyBar').style.width = `${accuracy ?? 0}%`;
   const sessions = state.sessions.slice().reverse();
-  $('#sessionList').innerHTML = sessions.length ? sessions.map((session) => `<article class="session-item"><div><strong>${escapeHtml(formatDate(session.date, true))} ・ ${session.mode === 'review' ? '復習学習' : '通常学習'}</strong><small>${session.total}問 ・ 覚え切れた ${session.mastered}語</small></div><div class="session-result">正解 ${session.correct} / 不正解 ${session.wrong}</div></article>`).join('') : '<div class="empty-state">まだ学習記録がないよ。<br>学習を終えると、ここに記録されるよ。</div>';
+  $('#sessionList').innerHTML = sessions.length ? sessions.map((session) => `<article class="session-item"><div><strong>${escapeHtml(formatDate(session.date, true))} ・ ${session.mode === 'review' ? '復習学習' : session.mode === 'test' ? '全単語テスト' : '通常学習'}</strong><small>${session.total}問 ・ 覚え切れた ${session.mastered}語</small></div><div class="session-result">正解 ${session.correct} / 不正解 ${session.wrong}</div></article>`).join('') : '<div class="empty-state">まだ学習記録がないよ。<br>学習を終えると、ここに記録されるよ。</div>';
 }
 
 async function translateEnglish(text) {
@@ -227,20 +229,25 @@ function sampleWords(words, count) {
   return copy.slice(0, count);
 }
 function startSession(mode) {
-  let candidates = mode === 'review' ? dueWords().sort((a,b) => (b.wrongCount - a.wrongCount) || (new Date(a.dueAt) - new Date(b.dueAt))) : sampleWords(activeWords(), 100000);
-  if (mode === 'normal') candidates = candidates.slice(0, 10);
-  else candidates = candidates.slice(0, 10);
+  let candidates = mode === 'review'
+    ? dueWords().sort((a,b) => (b.wrongCount - a.wrongCount) || (new Date(a.dueAt) - new Date(b.dueAt)))
+    : mode === 'test' ? sampleWords(state.words, 10) : sampleWords(activeWords(), 10);
+  candidates = candidates.slice(0, 10);
   if (!candidates.length) { showToast(mode === 'review' ? '今は復習期限の単語がないよ。' : '先に単語を登録してね。'); return; }
-  currentSession = { mode, wordIds: candidates.map((word) => word.id), index: 0, results: [], revealed: false, startedAt: new Date().toISOString() };
+  currentSession = { mode, wordIds: candidates.map((word) => word.id), index: 0, phase: 'first', retryIds: [], results: [], startedAt: new Date().toISOString() };
   renderQuestion(); setView('study');
 }
+
 function renderQuestion() {
   if (!currentSession) return;
   const word = state.words.find((item) => item.id === currentSession.wordIds[currentSession.index]);
   if (!word) { finishSession(); return; }
   const current = currentSession.index + 1;
   const total = currentSession.wordIds.length;
-  $('#studyModeLabel').textContent = currentSession.mode === 'review' ? '復習学習' : '通常学習';
+  $('#studyModeLabel').textContent = currentSession.mode === 'review' ? '復習学習' : currentSession.mode === 'test' ? '全単語テスト' : '通常学習';
+  $('#questionPhaseLabel').textContent = currentSession.phase === 'retry' ? '間違えた単語の再出題' : '最初の10問';
+  $('#masteredRatingButton').classList.toggle('hidden', currentSession.mode === 'test' || currentSession.phase === 'retry');
+  $('#selfCheckPrompt').textContent = currentSession.mode === 'test' ? '意味を思い出せたか判定してね。' : '自分の答えに近いものを選んでね。';
   $('#questionNumber').textContent = `QUESTION ${current} / ${total}`;
   $('#remainingCount').textContent = `あと${total - current + 1}問`;
   $('#studyProgressFill').style.width = `${(currentSession.index / total) * 100}%`;
@@ -260,32 +267,51 @@ function revealAnswer() {
 }
 function rateCurrentWord(rating) {
   if (!currentSession || !currentSession.revealed) return;
+  if (currentSession.mode === 'test' && !['correct','wrong'].includes(rating)) return;
+  if (currentSession.phase === 'retry' && !['correct','wrong'].includes(rating)) return;
   const word = state.words.find((item) => item.id === currentSession.wordIds[currentSession.index]);
   if (!word) return;
-  const now = new Date();
-  if (!Array.isArray(word.history)) word.history = [];
-  word.history.push({ at: now.toISOString(), result: rating, mode: currentSession.mode });
-  word.lastReviewedAt = now.toISOString();
-  if (rating === 'correct') {
-    word.correctCount = (word.correctCount || 0) + 1;
-    word.status = 'learning';
-    word.intervalStep = Math.min((word.intervalStep ?? -1) + 1, REVIEW_INTERVAL_HOURS.length - 1);
-    word.dueAt = new Date(now.getTime() + REVIEW_INTERVAL_HOURS[word.intervalStep] * 3600000).toISOString();
+
+  if (currentSession.phase === 'first') {
+    const now = new Date();
+    if (currentSession.mode !== 'test') {
+      if (!Array.isArray(word.history)) word.history = [];
+      word.history.push({ at: now.toISOString(), result: rating, mode: currentSession.mode });
+      word.lastReviewedAt = now.toISOString();
+      if (rating === 'correct') {
+        word.correctCount = (word.correctCount || 0) + 1;
+        word.status = 'learning';
+        word.intervalStep = Math.min((word.intervalStep ?? -1) + 1, REVIEW_INTERVAL_HOURS.length - 1);
+        word.dueAt = new Date(now.getTime() + REVIEW_INTERVAL_HOURS[word.intervalStep] * 3600000).toISOString();
+      } else if (rating === 'wrong') {
+        word.wrongCount = (word.wrongCount || 0) + 1;
+        word.status = 'learning';
+        word.intervalStep = -1;
+        word.dueAt = new Date(now.getTime() + WRONG_REVIEW_HOURS * 3600000).toISOString();
+      } else if (rating === 'mastered') {
+        word.status = 'mastered';
+        word.dueAt = null;
+      }
+    }
+    currentSession.results.push({ wordId: word.id, rating });
+    if (rating === 'wrong') currentSession.retryIds.push(word.id);
+    saveState();
   } else if (rating === 'wrong') {
-    word.wrongCount = (word.wrongCount || 0) + 1;
-    word.status = 'learning';
-    word.intervalStep = -1;
-    word.dueAt = new Date(now.getTime() + WRONG_REVIEW_MINUTES * 60000).toISOString();
-  } else if (rating === 'mastered') {
-    word.status = 'mastered';
-    word.dueAt = null;
+    currentSession.retryIds.push(word.id);
   }
-  currentSession.results.push({ wordId: word.id, rating });
-  saveState();
+
   currentSession.index += 1;
-  if (currentSession.index >= currentSession.wordIds.length) finishSession();
-  else renderQuestion();
+  if (currentSession.index >= currentSession.wordIds.length) {
+    if (currentSession.retryIds.length) {
+      currentSession.wordIds = currentSession.retryIds;
+      currentSession.retryIds = [];
+      currentSession.index = 0;
+      currentSession.phase = 'retry';
+      renderQuestion();
+    } else finishSession();
+  } else renderQuestion();
 }
+
 function finishSession() {
   if (!currentSession) return;
   const results = currentSession.results;
@@ -297,11 +323,19 @@ function finishSession() {
     results
   };
   state.sessions.push(record); saveState();
-  $('#resultModeText').textContent = `${record.mode === 'review' ? '復習学習' : '通常学習'}が終了したよ。`;
+  const modeName = record.mode === 'review' ? '復習学習' : record.mode === 'test' ? '全単語テスト' : '通常学習';
+  $('#resultModeText').textContent = `${modeName}が終了したよ。`;
   $('#resultTotal').textContent = record.total;
   $('#resultCorrect').textContent = record.correct;
   $('#resultWrong').textContent = record.wrong;
-  $('#resultBreakdown').innerHTML = `<div class="result-line"><span>正解</span><strong>${record.correct}語</strong></div><div class="result-line"><span>不正解</span><strong>${record.wrong}語</strong></div><div class="result-line"><span>覚え切れた</span><strong>${record.mastered}語</strong></div><div class="result-line"><span>今回の正解率</span><strong>${record.correct + record.wrong ? Math.round(record.correct / (record.correct + record.wrong) * 100) : '—'}${record.correct + record.wrong ? '%' : ''}</strong></div>`;
+  const groups = [
+    ['correct','正解',record.correct], ['wrong','不正解',record.wrong], ['mastered','覚え切れた',record.mastered]
+  ];
+  $('#resultBreakdown').innerHTML = groups.map(([key,label,count]) => {
+    const words = results.filter((item) => item.rating === key).map((item) => state.words.find((word) => word.id === item.wordId)).filter(Boolean);
+    const list = words.length ? `<div class="result-word-list hidden" id="resultWords-${key}"><div class="result-word-heading"><span>英語</span><span>日本語</span></div>${words.map((word) => `<div class="result-word-row"><span>${escapeHtml(word.english)}</span><span>${escapeHtml(word.japanese)}</span></div>`).join('')}</div>` : `<div class="result-word-list hidden" id="resultWords-${key}"><p>該当する単語はないよ。</p></div>`;
+    return `<div class="result-line"><span>${label}</span><strong><button class="result-expand" type="button" data-result-group="${key}" aria-expanded="false">〈</button> ${count}語</strong></div>${list}`;
+  }).join('') + `<div class="result-line"><span>今回の正解率</span><strong>${record.correct + record.wrong ? Math.round(record.correct / (record.correct + record.wrong) * 100) : '—'}${record.correct + record.wrong ? '%' : ''}</strong></div>`;
   currentSession = null;
   setView('result');
 }
@@ -362,7 +396,7 @@ async function importCsv(file) {
           history: parseJsonOr(row[col('history_json')], [])
         });
       } else if (row[typeIndex] === 'session') {
-        importedSessions.push({ id: row[col('id')] || makeId(), date: row[col('session_date')] || new Date().toISOString(), mode: row[col('session_mode')] === 'review' ? 'review' : 'normal', total: Number(row[col('session_total')] || 0), correct: Number(row[col('session_correct')] || 0), wrong: Number(row[col('session_wrong')] || 0), mastered: Number(row[col('session_mastered')] || 0), results: parseJsonOr(row[col('session_results_json')], []) });
+        importedSessions.push({ id: row[col('id')] || makeId(), date: row[col('session_date')] || new Date().toISOString(), mode: ['normal','review','test'].includes(row[col('session_mode')]) ? row[col('session_mode')] : 'normal', total: Number(row[col('session_total')] || 0), correct: Number(row[col('session_correct')] || 0), wrong: Number(row[col('session_wrong')] || 0), mastered: Number(row[col('session_mastered')] || 0), results: parseJsonOr(row[col('session_results_json')], []) });
       }
     }
     if (!confirm(`バックアップを復元するよ。現在の${state.words.length}語の単語と学習記録は置き換わる。続ける？`)) return;
@@ -398,6 +432,16 @@ $('#startNormalButton').addEventListener('click', () => startSession('normal'));
 $('#startReviewButton').addEventListener('click', () => startSession('review'));
 $('#revealButton').addEventListener('click', revealAnswer);
 $$('.rating-button').forEach((button) => button.addEventListener('click', () => rateCurrentWord(button.dataset.rating)));
+$('#startTestButton').addEventListener('click', () => startSession('test'));
+$('#resultBreakdown').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-result-group]');
+  if (!button) return;
+  const panel = $(`#resultWords-${button.dataset.resultGroup}`);
+  const opening = panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', !opening);
+  button.setAttribute('aria-expanded', String(opening));
+  button.textContent = opening ? '⌄' : '〈';
+});
 $('#leaveStudyButton').addEventListener('click', () => { if (confirm('この学習を終了する？ここまでの判定は保存されているよ。')) { currentSession = null; setView('home'); } });
 $('#resultHomeButton').addEventListener('click', () => setView('home'));
 $('#resultReviewButton').addEventListener('click', () => { setView('home'); startSession('review'); });

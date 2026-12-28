@@ -62,6 +62,12 @@
             <p>覚え切れた単語を除き、登録した単語からランダムに出題。</p>
             <div class="mode-bottom"><span id="normalDescription">学習対象 0語</span><button class="primary-button" id="startNormalButton">始める <span>→</span></button></div>
           </article>
+          <article class="mode-card test-mode">
+            <div class="mode-top"><span class="mode-icon">✓</span><span class="mode-tag">全登録単語</span></div>
+            <h3>全単語テスト</h3>
+            <p>覚え切れた単語も含め、登録した全単語から10問を出題。間違えた単語だけを全問正解まで再出題。</p>
+            <div class="mode-bottom"><span id="testDescription">全登録単語 0語</span><button class="primary-button" id="startTestButton">始める <span>→</span></button></div>
+          </article>
         </div>
 
         <div class="quick-actions">
@@ -114,6 +120,7 @@
       <section class="view" id="studyView">
         <div class="study-header"><button class="back-button" id="leaveStudyButton">← 戻る</button><span class="mode-tag" id="studyModeLabel">通常学習</span></div>
         <div class="study-progress-row"><span id="questionNumber">QUESTION 1 / 10</span><span id="remainingCount">あと10問</span></div>
+        <p class="study-phase-label" id="questionPhaseLabel">最初の10問</p>
         <div class="study-progress"><div id="studyProgressFill"></div></div>
         <article class="question-card">
           <p class="eyebrow">ENGLISH WORD</p>
@@ -123,10 +130,10 @@
           <div class="answer-area hidden" id="answerArea"><span>日本語訳</span><strong id="questionAnswer"></strong></div>
         </article>
         <div class="self-check hidden" id="selfCheck">
-          <p>自分の答えに近いものを選んでね。</p>
+          <p id="selfCheckPrompt">自分の答えに近いものを選んでね。</p>
           <button class="rating-button correct-button" data-rating="correct"><span>○</span><span><strong>正解</strong><small>意味を思い出せた</small></span></button>
           <button class="rating-button wrong-button" data-rating="wrong"><span>×</span><span><strong>不正解</strong><small>思い出せなかった</small></span></button>
-          <button class="rating-button mastered-button" data-rating="mastered"><span>✓</span><span><strong>覚え切れた</strong><small>今後の出題から除外</small></span></button>
+          <button class="rating-button mastered-button" id="masteredRatingButton" data-rating="mastered"><span>✓</span><span><strong>覚え切れた</strong><small>今後の出題から除外</small></span></button>
         </div>
         <div class="study-footnote">※「覚え切れた」単語は、単語管理から学習対象に戻せるよ。</div>
       </section>
