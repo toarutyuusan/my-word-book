@@ -552,13 +552,13 @@ function updateTrackPosition(index, offset = 0, animate = true) {
   pageTrack.style.transition = animate ? 'transform 300ms cubic-bezier(.22,.75,.25,1)' : 'none';
   pageTrack.style.transform = `translate3d(calc(${-index * 33.333333}% + ${offset}px), 0, 0)`;
 }
-pageTrack.addEventListener('pointerdown', (event) => {
+$('#appMain').addEventListener('pointerdown', (event) => {
   if (event.pointerType === 'mouse' && event.button !== 0) return;
   if (!pageTrack.classList.contains('visible')) return;
   dragState = { id: event.pointerId, x: event.clientX, y: event.clientY, index: Number(pageTrack.dataset.index || 0), horizontal: false };
   dragMoved = false;
   pageTrack.style.transition = 'none';
-});
+}, true);
 window.addEventListener('pointermove', (event) => {
   if (!dragState || dragState.id !== event.pointerId) return;
   const dx = event.clientX - dragState.x;
