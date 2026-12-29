@@ -69,14 +69,29 @@ function wordStatusLabel(word) {
   return '学習中';
 }
 function setView(view) {
-  $$('.view').forEach((section) => section.classList.toggle('active', section.id === `${view}View`));
+  const mainViews = ['home', 'words', 'history'];
+  const isMainView = mainViews.includes(view);
+  const track = $('#pageTrack');
+  const nextIndex = mainViews.indexOf(view);
+
   $$('.nav-button').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
+  if (isMainView) {
+    track.classList.add('visible');
+    $$('.page-track > .view').forEach((section) => section.classList.toggle('active', section.id === `${view}View`));
+    track.style.transform = `translate3d(${-nextIndex * 33.333333}%, 0, 0)`;
+    track.dataset.index = String(nextIndex);
+  } else {
+    track.classList.remove('visible');
+    $$('.view:not(.page-track .view)').forEach((section) => section.classList.toggle('active', section.id === `${view}View`));
+  }
+
   $('#appMain').focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (view === 'home') renderHome();
   if (view === 'words') renderWords();
   if (view === 'history') renderHistory();
 }
+
 function renderHome() {
   const due = dueWords();
   $('#homeWordCount').textContent = state.words.length;
@@ -529,27 +544,60 @@ function renderAll() { renderHome(); renderWords(); renderHistory(); }
 // Navigation and controls
 $$('.nav-button').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view)));
 const mainViewOrder = ['home', 'words', 'history'];
-let swipeStart = null;
-$('#appMain').addEventListener('touchstart', (event) => {
-  if (event.touches.length !== 1) { swipeStart = null; return; }
-  const active = $('.nav-button.active')?.dataset.view;
-  if (!mainViewOrder.includes(active)) { swipeStart = null; return; }
-  swipeStart = { x: event.touches[0].clientX, y: event.touches[0].clientY, view: active };
-}, { passive: true });
-$('#appMain').addEventListener('touchend', (event) => {
-  if (!swipeStart || !event.changedTouches.length) return;
-  const dx = event.changedTouches[0].clientX - swipeStart.x;
-  const dy = event.changedTouches[0].clientY - swipeStart.y;
-  const startTarget = event.target;
-  const interactive = startTarget.closest('input, textarea, select, button, a, [contenteditable="true"]');
-  if (Math.abs(dx) >= 65 && Math.abs(dx) > Math.abs(dy) * 1.25 && !interactive) {
-    const index = mainViewOrder.indexOf(swipeStart.view);
-    const nextIndex = dx < 0 ? index + 1 : index - 1;
-    if (nextIndex >= 0 && nextIndex < mainViewOrder.length) setView(mainViewOrder[nextIndex]);
+const pageTrack = $('#pageTrack');
+let dragState = null;
+let dragMoved = false;
+function trackWidth() { return $('#appMain').getBoundingClientRect().width || window.innerWidth; }
+function updateTrackPosition(index, offset = 0, animate = true) {
+  pageTrack.style.transition = animate ? 'transform 300ms cubic-bezier(.22,.75,.25,1)' : 'none';
+  pageTrack.style.transform = `translate3d(calc(${-index * 33.333333}% + ${offset}px), 0, 0)`;
+}
+pageTrack.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  if (!pageTrack.classList.contains('visible')) return;
+  const target = event.target;
+  if (target.closest('input, textarea, select, button, a, [contenteditable="true"]')) return;
+  dragState = { id: event.pointerId, x: event.clientX, y: event.clientY, index: Number(pageTrack.dataset.index || 0), horizontal: false };
+  dragMoved = false;
+  pageTrack.style.transition = 'none';
+  pageTrack.setPointerCapture(event.pointerId);
+});
+pageTrack.addEventListener('pointermove', (event) => {
+  if (!dragState || dragState.id !== event.pointerId) return;
+  const dx = event.clientX - dragState.x;
+  const dy = event.clientY - dragState.y;
+  if (!dragState.horizontal && Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy) * 1.15) dragState.horizontal = true;
+  if (!dragState.horizontal) return;
+  dragMoved = Math.abs(dx) > 8;
+  const min = dragState.index === mainViewOrder.length - 1 ? -trackWidth() * dragState.index : -trackWidth() * dragState.index;
+  let offset = dx;
+  if ((dragState.index === 0 && dx > 0) || (dragState.index === mainViewOrder.length - 1 && dx < 0)) offset *= .28;
+  updateTrackPosition(dragState.index, offset, false);
+  if (event.cancelable) event.preventDefault();
+});
+function finishTrackDrag(event, cancelled = false) {
+  if (!dragState || dragState.id !== event.pointerId) return;
+  const dx = event.clientX - dragState.x;
+  const shouldChange = !cancelled && dragState.horizontal && Math.abs(dx) > Math.min(70, trackWidth() * .18);
+  let nextIndex = dragState.index;
+  if (shouldChange) nextIndex = Math.max(0, Math.min(mainViewOrder.length - 1, dragState.index + (dx < 0 ? 1 : -1)));
+  dragState = null;
+  updateTrackPosition(nextIndex, 0, true);
+  if (nextIndex !== Number(pageTrack.dataset.index || 0)) {
+    pageTrack.dataset.index = String(nextIndex);
+    const view = mainViewOrder[nextIndex];
+    $$('.nav-button').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
+    $$('.page-track > .view').forEach((section) => section.classList.toggle('active', section.id === `${view}View`));
+    if (view === 'home') renderHome();
+    if (view === 'words') renderWords();
+    if (view === 'history') renderHistory();
   }
-  swipeStart = null;
-}, { passive: true });
-$('#appMain').addEventListener('touchcancel', () => { swipeStart = null; }, { passive: true });
+}
+pageTrack.addEventListener('pointerup', (event) => finishTrackDrag(event));
+pageTrack.addEventListener('pointercancel', (event) => finishTrackDrag(event, true));
+pageTrack.addEventListener('lostpointercapture', (event) => { if (dragState && dragState.id === event.pointerId) finishTrackDrag(event, true); });
+window.addEventListener('resize', () => updateTrackPosition(Number(pageTrack.dataset.index || 0), 0, false));
+
 $$('[data-view="words"].secondary-button').forEach((button) => button.addEventListener('click', () => setView('words')));
 $('#wordForm').addEventListener('submit', registerWord);
 $('#englishInput').addEventListener('input', () => { translationWasEdited = false; queueTranslation(); });

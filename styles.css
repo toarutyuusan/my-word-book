@@ -31,3 +31,29 @@
 .home-backup-actions .secondary-button{width:100%;text-align:center}
 /* メイン3画面は左右スワイプで切り替え */
 #appMain{touch-action:pan-y}
+
+
+/* メイン画面の切り替えを横方向にスムーズに見せる */
+@keyframes viewSlideFromRight {
+  from { opacity: .72; transform: translateX(34px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes viewSlideFromLeft {
+  from { opacity: .72; transform: translateX(-34px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.view-enter-from-right { animation: viewSlideFromRight .28s cubic-bezier(.22,.7,.25,1) both; }
+.view-enter-from-left { animation: viewSlideFromLeft .28s cubic-bezier(.22,.7,.25,1) both; }
+@media(prefers-reduced-motion:reduce) {
+  .view-enter-from-right, .view-enter-from-left { animation:none!important; }
+}
+
+/* 3つのメイン画面を横一列に並べ、指の動きに合わせてページ全体を移動 */
+#appMain{overflow:hidden;touch-action:pan-y;position:relative}
+.page-track{display:flex;width:300%;align-items:flex-start;transform:translate3d(0,0,0);transition:transform 300ms cubic-bezier(.22,.75,.25,1);will-change:transform}
+.page-track:not(.visible){display:none}
+.page-track>.view{display:block!important;flex:0 0 33.333333%;width:33.333333%;min-width:0;opacity:1;transform:none;animation:none!important}
+#appMain>.view:not(.page-track>.view){display:none}
+#appMain>.view.active:not(.page-track>.view){display:block}
+.page-track.dragging{transition:none}
+@media(prefers-reduced-motion:reduce){.page-track{transition:none!important}}
