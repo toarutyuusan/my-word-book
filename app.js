@@ -24,6 +24,7 @@ function loadState() {
 }
 let state = loadState();
 let currentSession = null;
+let lastCompletedMode = 'normal';
 let translationTimer = null;
 let translationController = null;
 let toastTimer = null;
@@ -134,17 +135,13 @@ function renderHistory() {
   const correct = allHistory.filter((item) => item.result === 'correct').length;
   const wrong = allHistory.filter((item) => item.result === 'wrong').length;
   const mastered = allHistory.filter((item) => item.result === 'mastered').length;
-  const attempts = correct + wrong;
-  const accuracy = attempts ? Math.round(correct / attempts * 100) : null;
   const studied = new Set(allHistory.map((item) => item.wordId)).size;
   $('#historyStudied').textContent = studied;
   $('#historyCorrect').textContent = correct;
-  $('#historyAccuracy').textContent = accuracy === null ? '—' : `${accuracy}%`;
   $('#historySummary').textContent = `${attempts + mastered}回の判定・${state.sessions.length}回の学習を記録しているよ。`;
   $('#progressCorrect').textContent = correct;
   $('#progressWrong').textContent = wrong;
   $('#progressMastered').textContent = mastered;
-  $('#accuracyBar').style.width = `${accuracy ?? 0}%`;
   const sessions = state.sessions.slice().reverse();
   $('#sessionList').innerHTML = sessions.length ? sessions.map((session) => `<article class="session-item"><div><strong>${escapeHtml(formatDate(session.date, true))} ・ ${session.mode === 'review' ? '復習学習' : session.mode === 'test' ? '全単語テスト' : '通常学習'}</strong><small>${session.total}問 ・ 覚え切れた ${session.mastered}語</small></div><div class="session-result">正解 ${session.correct} / 不正解 ${session.wrong}</div></article>`).join('') : '<div class="empty-state">まだ学習記録がないよ。<br>学習を終えると、ここに記録されるよ。</div>';
 }
@@ -384,6 +381,7 @@ function finishSession() {
     results
   };
   state.sessions.push(record); saveState();
+  lastCompletedMode = record.mode;
   const modeName = record.mode === 'review' ? '復習学習' : record.mode === 'test' ? '全単語テスト' : '通常学習';
   $('#resultModeText').textContent = `${modeName}が終了したよ。`;
   $('#resultTotal').textContent = record.total;
@@ -396,7 +394,7 @@ function finishSession() {
     const words = results.filter((item) => item.rating === key).map((item) => state.words.find((word) => word.id === item.wordId)).filter(Boolean);
     const list = words.length ? `<div class="result-word-list hidden" id="resultWords-${key}"><div class="result-word-heading"><span>英語</span><span>日本語</span></div>${words.map((word) => `<div class="result-word-row"><span>${escapeHtml(word.english)}</span><span>${escapeHtml(word.japanese)}</span></div>`).join('')}</div>` : `<div class="result-word-list hidden" id="resultWords-${key}"><p>該当する単語はないよ。</p></div>`;
     return `<div class="result-line"><span>${label}</span><strong><button class="result-expand" type="button" data-result-group="${key}" aria-expanded="false" aria-label="${label}の単語一覧を開く"><span class="word-filter-chevron" aria-hidden="true"></span></button> ${count}語</strong></div>${list}`;
-  }).join('') + `<div class="result-line"><span>今回の正解率</span><strong>${record.correct + record.wrong ? Math.round(record.correct / (record.correct + record.wrong) * 100) : '—'}${record.correct + record.wrong ? '%' : ''}</strong></div>`;
+  }).join('');
   currentSession = null;
   setView('result');
 }
@@ -579,6 +577,7 @@ $('#resultBreakdown').addEventListener('click', (event) => {
 });
 $('#leaveStudyButton').addEventListener('click', () => { if (confirm('この学習を終了する？ここまでの判定は保存されているよ。')) { currentSession = null; setView('home'); } });
 $('#resultHomeButton').addEventListener('click', () => setView('home'));
+$('#resultRepeatButton').addEventListener('click', () => { setView('home'); startSession(lastCompletedMode); });
 $('#resultReviewButton').addEventListener('click', () => { setView('home'); startSession('review'); });
 $('#exportButton').addEventListener('click', downloadBackup);
 $('#homeBackupButton').addEventListener('click', downloadBackup);

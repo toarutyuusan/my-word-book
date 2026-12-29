@@ -135,9 +135,8 @@ convince	納得させる"></textarea>
         <div class="stats-grid history-stats">
           <article class="stat-card"><span class="stat-label">学習した単語</span><strong id="historyStudied">0</strong><span class="stat-unit">unique words</span></article>
           <article class="stat-card"><span class="stat-label">正解数</span><strong id="historyCorrect">0</strong><span class="stat-unit">answers</span></article>
-          <article class="stat-card"><span class="stat-label">正解率</span><strong id="historyAccuracy">—</strong><span class="stat-unit">correct rate</span></article>
         </div>
-        <article class="panel progress-panel"><div class="panel-heading"><div><h2>学習の累計</h2><p id="historySummary">まだ学習記録がないよ。</p></div></div><div class="progress-track"><div class="progress-fill" id="accuracyBar"></div></div><div class="progress-legend"><span>正解 <strong id="progressCorrect">0</strong></span><span>不正解 <strong id="progressWrong">0</strong></span><span>覚え切れた <strong id="progressMastered">0</strong></span></div></article>
+        <article class="panel progress-panel"><div class="panel-heading"><div><h2>学習の累計</h2><p id="historySummary">まだ学習記録がないよ。</p></div></div><div class="progress-legend"><span>正解 <strong id="progressCorrect">0</strong></span><span>不正解 <strong id="progressWrong">0</strong></span><span>覚え切れた <strong id="progressMastered">0</strong></span></div></article>
         <div class="list-heading"><div><h2>日ごとの記録</h2><span class="subtle">新しい順</span></div></div>
         <div id="sessionList" class="session-list"></div>
       </section>
@@ -171,7 +170,8 @@ convince	納得させる"></textarea>
           <article class="stat-card"><span class="stat-label">不正解</span><strong id="resultWrong">0</strong></article>
         </div>
         <article class="panel result-detail"><h2>今回の記録</h2><div id="resultBreakdown"></div></article>
-        <button class="primary-button full-button" id="resultHomeButton">ホームに戻る</button>
+        <button class="primary-button full-button" id="resultRepeatButton">もう一回</button>
+        <button class="secondary-button full-button" id="resultHomeButton">ホームに戻る</button>
         <button class="secondary-button full-button" id="resultReviewButton">復習学習をする</button>
       </section>
     </main>
