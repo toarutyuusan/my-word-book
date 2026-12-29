@@ -79,22 +79,9 @@ function setView(view) {
 }
 function renderHome() {
   const due = dueWords();
-  $('#todayLabel').textContent = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' }).format(new Date());
   $('#homeWordCount').textContent = state.words.length;
   $('#homeDueCount').textContent = due.length;
   $('#homeMasteredCount').textContent = state.words.filter((word) => word.status === 'mastered').length;
-  const last = state.sessions[state.sessions.length - 1];
-  if (last) {
-    const elapsed = Math.max(0, Date.now() - new Date(last.date).getTime());
-    const hours = Math.floor(elapsed / 3600000);
-    const days = Math.floor(hours / 24);
-    let ago = days > 0 ? `${days}日` : hours > 0 ? `${hours}時間` : `${Math.max(1, Math.floor(elapsed / 60000))}分`;
-    $('#lastStudyText').textContent = `${formatDate(last.date, true)}（${ago}前）`;
-    $('#reviewPrompt').textContent = due.length ? `復習期限が来た単語が${due.length}語あるよ。` : '復習期限が来た単語はないよ。';
-  } else {
-    $('#lastStudyText').textContent = 'まだ学習していないよ';
-    $('#reviewPrompt').textContent = state.words.length ? '単語を登録して学習を始めよう。' : 'まずは単語を登録してみよう。';
-  }
   $('#reviewDescription').textContent = `復習待ち ${due.length}語`;
   $('#normalDescription').textContent = `学習対象 ${activeWords().length}語`;
   $('#testDescription').textContent = `全登録単語 ${state.words.length}語`;
@@ -541,6 +528,28 @@ function renderAll() { renderHome(); renderWords(); renderHistory(); }
 
 // Navigation and controls
 $$('.nav-button').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view)));
+const mainViewOrder = ['home', 'words', 'history'];
+let swipeStart = null;
+$('#appMain').addEventListener('touchstart', (event) => {
+  if (event.touches.length !== 1) { swipeStart = null; return; }
+  const active = $('.nav-button.active')?.dataset.view;
+  if (!mainViewOrder.includes(active)) { swipeStart = null; return; }
+  swipeStart = { x: event.touches[0].clientX, y: event.touches[0].clientY, view: active };
+}, { passive: true });
+$('#appMain').addEventListener('touchend', (event) => {
+  if (!swipeStart || !event.changedTouches.length) return;
+  const dx = event.changedTouches[0].clientX - swipeStart.x;
+  const dy = event.changedTouches[0].clientY - swipeStart.y;
+  const startTarget = event.target;
+  const interactive = startTarget.closest('input, textarea, select, button, a, [contenteditable="true"]');
+  if (Math.abs(dx) >= 65 && Math.abs(dx) > Math.abs(dy) * 1.25 && !interactive) {
+    const index = mainViewOrder.indexOf(swipeStart.view);
+    const nextIndex = dx < 0 ? index + 1 : index - 1;
+    if (nextIndex >= 0 && nextIndex < mainViewOrder.length) setView(mainViewOrder[nextIndex]);
+  }
+  swipeStart = null;
+}, { passive: true });
+$('#appMain').addEventListener('touchcancel', () => { swipeStart = null; }, { passive: true });
 $$('[data-view="words"].secondary-button').forEach((button) => button.addEventListener('click', () => setView('words')));
 $('#wordForm').addEventListener('submit', registerWord);
 $('#englishInput').addEventListener('input', () => { translationWasEdited = false; queueTranslation(); });
@@ -581,6 +590,7 @@ $('#resultRepeatButton').addEventListener('click', () => { setView('home'); star
 $('#resultReviewButton').addEventListener('click', () => { setView('home'); startSession('review'); });
 $('#exportButton').addEventListener('click', downloadBackup);
 $('#homeBackupButton').addEventListener('click', downloadBackup);
+$('#homeImportButton').addEventListener('click', () => $('#importInput').click());
 $('#settingsExportButton').addEventListener('click', downloadBackup);
 $('#importInput').addEventListener('change', async (event) => { const file = event.target.files?.[0]; if (file) { try { await importCsv(file); } catch (error) { console.error(error); showToast('CSVを読み込めなかったよ。形式を確認してね。'); } } event.target.value = ''; });
 $('#settingsButton').addEventListener('click', () => $('#settingsDialog').showModal());

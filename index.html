@@ -28,25 +28,11 @@
 
     <main id="appMain" tabindex="-1">
       <section class="view active" id="homeView">
-        <div class="welcome-row">
-          <div>
-            <p class="eyebrow">YOUR STUDY SPACE</p>
-            <h1>今日の英単語</h1>
-            <p class="subtle">少しずつ覚えて、忘れる前に復習しよう。</p>
-          </div>
-          <div class="date-chip" id="todayLabel"></div>
-        </div>
-
         <div class="stats-grid">
           <article class="stat-card"><span class="stat-label">登録単語</span><strong id="homeWordCount">0</strong><span class="stat-unit">words</span></article>
           <article class="stat-card"><span class="stat-label">復習待ち</span><strong id="homeDueCount">0</strong><span class="stat-unit">words</span></article>
           <article class="stat-card"><span class="stat-label">覚え切れた</span><strong id="homeMasteredCount">0</strong><span class="stat-unit">words</span></article>
         </div>
-
-        <article class="last-study-card">
-          <div class="last-study-icon">◷</div>
-          <div><span class="stat-label">前回の学習</span><strong id="lastStudyText">まだ学習していないよ</strong><small id="reviewPrompt">単語を登録して学習を始めよう。</small></div>
-        </article>
 
         <div class="section-heading"><div><p class="eyebrow">CHOOSE A MODE</p><h2>学習を始める</h2></div></div>
         <div class="mode-grid">
@@ -70,9 +56,9 @@
           </article>
         </div>
 
-        <div class="quick-actions">
-          <button class="secondary-button" data-view="words">＋ 単語を登録・管理</button>
-          <button class="text-button" id="homeBackupButton">CSVバックアップを書き出す</button>
+        <div class="quick-actions home-backup-actions">
+          <button class="secondary-button" id="homeBackupButton" type="button">CSVバックアップを書き出す</button>
+          <button class="secondary-button" id="homeImportButton" type="button">CSVバックアップを読み込む</button>
         </div>
       </section>
 
