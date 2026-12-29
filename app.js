@@ -555,14 +555,11 @@ function updateTrackPosition(index, offset = 0, animate = true) {
 pageTrack.addEventListener('pointerdown', (event) => {
   if (event.pointerType === 'mouse' && event.button !== 0) return;
   if (!pageTrack.classList.contains('visible')) return;
-  const target = event.target;
-  if (target.closest('input, textarea, select, button, a, [contenteditable="true"]')) return;
   dragState = { id: event.pointerId, x: event.clientX, y: event.clientY, index: Number(pageTrack.dataset.index || 0), horizontal: false };
   dragMoved = false;
   pageTrack.style.transition = 'none';
-  pageTrack.setPointerCapture(event.pointerId);
 });
-pageTrack.addEventListener('pointermove', (event) => {
+window.addEventListener('pointermove', (event) => {
   if (!dragState || dragState.id !== event.pointerId) return;
   const dx = event.clientX - dragState.x;
   const dy = event.clientY - dragState.y;
@@ -593,9 +590,19 @@ function finishTrackDrag(event, cancelled = false) {
     if (view === 'history') renderHistory();
   }
 }
-pageTrack.addEventListener('pointerup', (event) => finishTrackDrag(event));
-pageTrack.addEventListener('pointercancel', (event) => finishTrackDrag(event, true));
-pageTrack.addEventListener('lostpointercapture', (event) => { if (dragState && dragState.id === event.pointerId) finishTrackDrag(event, true); });
+let suppressNextClick = false;
+window.addEventListener('pointerup', (event) => {
+  const wasDragged = !!(dragState && dragState.id === event.pointerId && dragMoved);
+  finishTrackDrag(event);
+  if (wasDragged) suppressNextClick = true;
+});
+window.addEventListener('pointercancel', (event) => finishTrackDrag(event, true));
+pageTrack.addEventListener('click', (event) => {
+  if (!suppressNextClick) return;
+  suppressNextClick = false;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
 window.addEventListener('resize', () => updateTrackPosition(Number(pageTrack.dataset.index || 0), 0, false));
 
 $$('[data-view="words"].secondary-button').forEach((button) => button.addEventListener('click', () => setView('words')));
