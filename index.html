@@ -32,25 +32,10 @@
           <div class="welcome-row">
             <div>
               <p class="eyebrow" id="homeEyebrow">WORD MODE</p>
-              <h1 id="homeTitle">今日の英単語学習</h1>
+              <h1 id="homeTitle">英単語学習</h1>
               <p class="subtle" id="homeSubtitle">スキマ時間に少しずつ語彙を増やそう。</p>
             </div>
             <div class="date-chip" id="todayDateChip"></div>
-          </div>
-
-          <div class="stats-grid">
-            <div class="stat-card">
-              <span class="stat-label" id="homeTotalLabel">登録単語</span>
-              <strong id="homeWordCount">0</strong><span class="stat-unit" id="homeTotalUnit">words</span>
-            </div>
-            <div class="stat-card">
-              <span class="stat-label">復習待ち</span>
-              <strong id="homeDueCount">0</strong><span class="stat-unit" id="homeDueUnit">words</span>
-            </div>
-            <div class="stat-card">
-              <span class="stat-label">覚え切れた</span>
-              <strong id="homeMasteredCount">0</strong><span class="stat-unit" id="homeMasteredUnit">words</span>
-            </div>
           </div>
 
           <div class="section-heading">
@@ -208,7 +193,7 @@
           </div>
         </section>
 
-        <!-- 3. 学習記録 -->
+        <!-- 3. 学習記録（棒グラフ中心） -->
         <section class="view" id="historyView" aria-label="学習記録">
           <div class="page-heading">
             <p class="eyebrow">YOUR PROGRESS</p>
@@ -216,21 +201,10 @@
             <p class="subtle">これまでの学習状況を確認できるよ。</p>
           </div>
 
-          <div class="stats-grid history-stats">
-            <div class="stat-card">
-              <span class="stat-label" id="historyStudiedLabel">学習した単語</span>
-              <strong id="historyStudied">0</strong><span class="stat-unit" id="historyStudiedUnit">unique words</span>
-            </div>
-            <div class="stat-card">
-              <span class="stat-label">正解数</span>
-              <strong id="historyCorrect">0</strong><span class="stat-unit">answers</span>
-            </div>
-          </div>
-
           <section class="panel chart-panel">
             <div class="panel-heading">
               <div>
-                <h2>日ごとの学習単語数</h2>
+                <h2 id="chartPanelTitle">日ごとの学習単語数</h2>
                 <p id="historySummary">まだ学習記録がないよ。</p>
               </div>
               <div class="chart-range-tabs" role="group" aria-label="表示期間">
@@ -241,14 +215,6 @@
             </div>
             <div class="bar-chart-wrap" id="barChartContainer"></div>
           </section>
-
-          <div class="list-heading">
-            <div>
-              <h2>日ごとの記録</h2>
-              <span class="subtle">新しい順</span>
-            </div>
-          </div>
-          <div class="session-list" id="sessionList"></div>
         </section>
       </div>
 

@@ -121,12 +121,8 @@ function applyModeLabels() {
   $('#navWordsButton').textContent = `${itemNoun}管理`;
 
   $('#homeEyebrow').textContent = isIdiom ? 'IDIOM MODE' : 'WORD MODE';
-  $('#homeTitle').textContent = isIdiom ? '今日の英熟語学習' : '今日の英単語学習';
+  $('#homeTitle').textContent = isIdiom ? '英熟語学習' : '英単語学習';
   $('#homeSubtitle').textContent = isIdiom ? '連語やフレーズをまとめて身につけよう。' : 'スキマ時間に少しずつ語彙を増やそう。';
-  $('#homeTotalLabel').textContent = `登録${itemNoun}`;
-  $('#homeTotalUnit').textContent = unit;
-  $('#homeDueUnit').textContent = unit;
-  $('#homeMasteredUnit').textContent = unit;
 
   $('#reviewModeDesc').textContent = `復習期限が来た${itemNoun}や、苦手な${itemNoun}を優先して出題。`;
   $('#normalModeDesc').textContent = `覚え切れた${itemNoun}を除き、登録した${itemNoun}からランダムに出題。`;
@@ -158,8 +154,7 @@ function applyModeLabels() {
   $('#wordListHeading').textContent = `登録済みの${itemNoun}`;
   $('#wordFilterLabel').textContent = wordListMode === 'wrong' ? `全ての${itemNoun}` : `忘れやすい${itemNoun}`;
 
-  $('#historyStudiedLabel').textContent = `学習した${itemNoun}`;
-  $('#historyStudiedUnit').textContent = isIdiom ? 'unique idioms' : 'unique words';
+  $('#chartPanelTitle').textContent = `日ごとの学習${itemNoun}数`;
   $('#questionEyebrow').textContent = isIdiom ? 'ENGLISH IDIOM' : 'ENGLISH WORD';
   $('#editDialogTitle').textContent = `${itemNoun}を編集`;
   $('#editEnglishLabel').textContent = enNoun;
@@ -192,14 +187,9 @@ function setView(view) {
 function renderHome() {
   const st = currentState();
   const due = dueWords();
-  const masteredCount = st.words.filter((word) => word.status === 'mastered').length;
   const itemNoun = prefs.appMode === 'idiom' ? '熟語' : '単語';
 
   $('#todayDateChip').textContent = formatDate(new Date().toISOString());
-  $('#homeWordCount').textContent = st.words.length;
-  $('#homeDueCount').textContent = due.length;
-  $('#homeMasteredCount').textContent = masteredCount;
-
   $('#reviewDescription').textContent = `復習待ち ${due.length}語`;
   $('#normalDescription').textContent = `学習対象 ${activeWords().length}語`;
   $('#testDescription').textContent = `全登録${itemNoun} ${st.words.length}語`;
@@ -260,7 +250,6 @@ function buildDailyStudyCounts(days) {
   const st = currentState();
   const dailySets = new Map();
 
-  // 実際の学習履歴(word.history)とセッション記録から日付ごとの学習ユニーク単語数を厳密に集計
   st.words.forEach((word) => {
     (word.history || []).forEach((item) => {
       if (!item.at) return;
@@ -272,7 +261,6 @@ function buildDailyStudyCounts(days) {
     });
   });
 
-  // 全単語テストなどhistoryに書き込まれないモードのセッション結果も補完
   st.sessions.forEach((session) => {
     if (!session.date || !Array.isArray(session.results)) return;
     const d = new Date(session.date);
@@ -329,20 +317,7 @@ function renderBarChart() {
 }
 
 function renderHistory() {
-  const st = currentState();
-  const itemNoun = prefs.appMode === 'idiom' ? '熟語' : '単語';
-  const allHistory = st.words.flatMap((word) => (word.history || []).map((item) => ({ ...item, wordId: word.id })));
-  const correct = allHistory.filter((item) => item.result === 'correct').length;
-  const studied = new Set(allHistory.map((item) => item.wordId)).size;
-
-  $('#historyStudied').textContent = studied;
-  $('#historyCorrect').textContent = correct;
   renderBarChart();
-
-  const sessions = st.sessions.slice().reverse();
-  $('#sessionList').innerHTML = sessions.length
-    ? sessions.map((session) => `<article class="session-item"><div><strong>${escapeHtml(formatDate(session.date, true))} ・ ${session.mode === 'review' ? '復習学習' : session.mode === 'test' ? `全${itemNoun}テスト` : '通常学習'}</strong><small>${session.total}問 ・ 覚え切れた ${session.mastered}語</small></div><div class="session-result">正解 ${session.correct} / 不正解 ${session.wrong}</div></article>`).join('')
-    : '<div class="empty-state">まだ学習記録がないよ。<br>学習を終えると、ここに記録されるよ。</div>';
 }
 
 async function translateEnglish(text) {
@@ -780,7 +755,6 @@ async function importCsv(file) {
     const hasWordRow = dataRows.some((r) => r[typeIndex] === 'word');
     const hasIdiomRow = dataRows.some((r) => r[typeIndex] === 'idiom');
 
-    // 単語と熟語の誤上書き防止ガード
     if (!isIdiom && hasIdiomRow && !hasWordRow) {
       showToast('これは熟語モード用のバックアップCSVだよ。「熟語モードへ」切り替えてから読み込んでね。');
       return;
@@ -946,7 +920,6 @@ function renderAll() {
   renderHistory();
 }
 
-// モード切替 & 確認トグル初期化
 $('#modeSwitchButton').addEventListener('click', switchAppMode);
 $('#quickAddConfirmToggle').checked = prefs.quickAddConfirm;
 $('#quickAddConfirmToggle').addEventListener('change', (e) => {
@@ -955,7 +928,6 @@ $('#quickAddConfirmToggle').addEventListener('change', (e) => {
 });
 $('#quickAddButton').addEventListener('click', handleQuickAdd);
 
-// 棒グラフ期間切替
 $$('.chart-range-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     prefs.chartDays = Number(btn.dataset.days) || 7;
@@ -964,7 +936,6 @@ $$('.chart-range-btn').forEach((btn) => {
   });
 });
 
-// ナビゲーション & スワイプ移動（上部ヘッダーと下部ナビは対象外）
 $$('.nav-button').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view)));
 const mainViewOrder = ['home', 'words', 'history'];
 const pageTrack = $('#pageTrack');
