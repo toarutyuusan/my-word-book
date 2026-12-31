@@ -167,16 +167,36 @@ function setView(view) {
   const nextIndex = mainViews.indexOf(view);
 
   $$('.nav-button').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
+
   if (isMainView) {
     track.classList.add('visible');
-    $$('.page-track > .view').forEach((section) => section.classList.toggle('active', section.id === `${view}View`));
-    $$('#appMain > .view').forEach((section) => section.classList.remove('active'));
+    track.hidden = false;
+    $$('.page-track > .view').forEach((section) => {
+      const active = section.id === `${view}View`;
+      section.classList.toggle('active', active);
+      section.hidden = !active;
+    });
+    $$('#appMain > .view').forEach((section) => {
+      section.classList.remove('active');
+      section.classList.add('hidden');
+      section.hidden = true;
+    });
+    $('#resultBreakdown').innerHTML = '';
     track.style.transform = `translate3d(${-nextIndex * 33.333333}%, 0, 0)`;
     track.dataset.index = String(nextIndex);
   } else {
     track.classList.remove('visible');
-    $$('.page-track > .view').forEach((section) => section.classList.remove('active'));
-    $$('#appMain > .view').forEach((section) => section.classList.toggle('active', section.id === `${view}View`));
+    track.hidden = true;
+    $$('.page-track > .view').forEach((section) => {
+      section.classList.remove('active');
+      section.hidden = true;
+    });
+    $$('#appMain > .view').forEach((section) => {
+      const active = section.id === `${view}View`;
+      section.classList.toggle('active', active);
+      section.classList.toggle('hidden', !active);
+      section.hidden = !active;
+    });
   }
 
   $('#appMain').focus({ preventScroll: true });
@@ -1012,7 +1032,11 @@ function finishTrackDrag(event, cancelled = false) {
     pageTrack.dataset.index = String(nextIndex);
     const view = mainViewOrder[nextIndex];
     $$('.nav-button').forEach((button) => button.classList.toggle('active', button.dataset.view === view));
-    $$('.page-track > .view').forEach((section) => section.classList.toggle('active', section.id === `${view}View`));
+    $$('.page-track > .view').forEach((section) => {
+      const active = section.id === `${view}View`;
+      section.classList.toggle('active', active);
+      section.hidden = !active;
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (view === 'home') renderHome();
     if (view === 'words') renderWords();
@@ -1100,5 +1124,5 @@ $('#resetDataButton').addEventListener('click', () => {
 
 renderAll();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=11').catch((error) => console.warn('Service Workerを登録できませんでした。', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=12').catch((error) => console.warn('Service Workerを登録できませんでした。', error)));
 }

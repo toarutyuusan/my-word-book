@@ -21,9 +21,9 @@ body{margin:0;min-width:320px;padding-bottom:calc(var(--nav-h) + env(safe-area-i
 .bottom-nav .nav-button:active{background:#f2f5fc}
 .bottom-nav .nav-button.active{color:var(--blue);font-weight:800;border-top-color:var(--blue)}
 
-/* ビュー切り替え（デフォルト完全非表示にし、active時のみ表示して残骸を防止） */
-.view{display:none!important}
-.view.active{display:block!important}
+/* ビュー切り替え（二重ロック非表示で残骸を完全防止） */
+.view,[hidden]{display:none!important}
+.view.active:not([hidden]){display:block!important}
 
 .welcome-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:4px 0 22px}
 .eyebrow{font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--blue);margin:0 0 8px}
@@ -230,7 +230,7 @@ textarea{resize:vertical}
 .page-track>.view{display:block!important;flex:0 0 33.333333%;width:33.333333%;min-width:0}
 .page-track:not(.dragging)>.view:not(.active){height:0!important;overflow:hidden!important;pointer-events:none!important;visibility:hidden!important}
 #appMain>.view:not(.page-track>.view){display:none!important}
-#appMain>.view.active:not(.page-track>.view){display:block!important}
+#appMain>.view.active:not(.page-track>.view,[hidden]){display:block!important}
 .page-track.dragging{transition:none}
 
 @media(max-width:620px){

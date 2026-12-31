@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MY WORD BOOK</title>
   <meta name="theme-color" content="#f5f7fb">
-  <link rel="manifest" href="manifest.json?v=11">
-  <link rel="icon" href="icon.svg?v=11" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="manifest" href="manifest.json?v=12">
+  <link rel="icon" href="icon.svg?v=12" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
   <div class="app-shell">
@@ -219,7 +219,7 @@
       </div>
 
       <!-- 4. 学習画面 -->
-      <section class="view" id="studyView" aria-label="学習">
+      <section class="view hidden" id="studyView" aria-label="学習" hidden>
         <div class="study-header">
           <button class="back-button" id="leaveStudyButton" type="button">← 戻る</button>
           <span class="mode-tag" id="studyModeLabel">通常学習</span>
@@ -271,7 +271,7 @@
       </section>
 
       <!-- 5. 学習結果画面 -->
-      <section class="view" id="resultView" aria-label="学習結果">
+      <section class="view hidden" id="resultView" aria-label="学習結果" hidden>
         <div class="result-intro">
           <div class="result-check">✓</div>
           <p class="eyebrow">SESSION COMPLETE</p>
@@ -351,6 +351,6 @@
 
   <input type="file" id="importInput" accept=".csv,text/csv" class="hidden">
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

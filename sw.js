@@ -1,11 +1,11 @@
-const CACHE_NAME = 'my-word-book-v11';
+const CACHE_NAME = 'my-word-book-v12';
 const APP_FILES = [
   './',
   './index.html',
-  './styles.css?v=11',
-  './app.js?v=11',
-  './manifest.json?v=11',
-  './icon.svg?v=11'
+  './styles.css?v=12',
+  './app.js?v=12',
+  './manifest.json?v=12',
+  './icon.svg?v=12'
 ];
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_FILES)));
