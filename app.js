@@ -143,6 +143,7 @@ function applyModeLabels() {
   $('#englishInputLabel').textContent = enNoun;
   $('#englishInput').placeholder = isIdiom ? '例: look forward to' : '例: introduce';
   $('#japaneseInput').placeholder = isIdiom ? '例: ～を楽しみに待つ' : '例: ～を紹介する、導入する';
+  $('#exampleInputGroup').classList.toggle('hidden', !isIdiom);
   if (!$('#englishInput').value.trim()) {
     $('#translationStatus').textContent = `${enNoun}を入力すると自動翻訳するよ。`;
     $('#translationStatus').className = 'translation-status';
@@ -150,7 +151,16 @@ function applyModeLabels() {
   $('#registerSubmitButton').textContent = `${itemNoun}を登録する`;
 
   $('#batchPanelTitle').textContent = `翻訳済み${itemNoun}を一括登録`;
-  $('#batchPasteLabel').textContent = `${enNoun}と日本語訳（タブ区切り・CSV対応）`;
+  $('#batchPasteLabel').textContent = isIdiom
+    ? '英熟語・日本語訳・例文（タブ区切り・CSV対応）'
+    : '英単語と日本語訳（タブ区切り・CSV対応）';
+  $('#batchPasteInput').placeholder = isIdiom
+    ? '1行につき1つ。左列が英熟語、中央が日本語訳、右列が例文（例文は省略可）。'
+    : '1行につき1つ。左列が英単語、右列が日本語訳。';
+  $('#batchPasteHint').textContent = isIdiom
+    ? '1行につき1項目。「英熟語[TAB]日本語訳[TAB]例文」の3列（または2列）をそのまま貼り付けられるよ。'
+    : '1行につき1項目。左列が英語、右列が日本語訳。ChatGPTの一覧をそのまま貼り付けられるよ。';
+
   $('#wordListHeading').textContent = `登録済みの${itemNoun}`;
   $('#wordFilterLabel').textContent = wordListMode === 'wrong' ? `全ての${itemNoun}` : `忘れやすい${itemNoun}`;
 
@@ -158,6 +168,7 @@ function applyModeLabels() {
   $('#questionEyebrow').textContent = isIdiom ? 'ENGLISH IDIOM' : 'ENGLISH WORD';
   $('#editDialogTitle').textContent = `${itemNoun}を編集`;
   $('#editEnglishLabel').textContent = enNoun;
+  $('#editExampleGroup').classList.toggle('hidden', !isIdiom);
 }
 
 function setView(view) {
@@ -233,7 +244,8 @@ function renderWords() {
   const st = currentState();
   const due = dueWords();
   const masteredCount = st.words.filter((word) => word.status === 'mastered').length;
-  const itemNoun = prefs.appMode === 'idiom' ? '熟語' : '単語';
+  const isIdiom = prefs.appMode === 'idiom';
+  const itemNoun = isIdiom ? '熟語' : '単語';
 
   $('#libWordCount').textContent = st.words.length;
   $('#libDueCount').textContent = due.length;
@@ -242,7 +254,7 @@ function renderWords() {
   const query = $('#wordSearch').value.trim().toLocaleLowerCase();
   const isWrongMode = wordListMode === 'wrong';
   const sourceWords = isWrongMode ? recentlyWrongWords() : st.words;
-  const words = sourceWords.filter((word) => `${word.english} ${word.japanese}`.toLocaleLowerCase().includes(query));
+  const words = sourceWords.filter((word) => `${word.english} ${word.japanese} ${word.example || ''}`.toLocaleLowerCase().includes(query));
 
   $('#wordListCount').textContent = `${words.length}語`;
   $('#wordFilterToggle').setAttribute('aria-pressed', String(isWrongMode));
@@ -264,7 +276,10 @@ function renderWords() {
   $('#wordList').innerHTML = words.slice().sort((a, b) => a.english.localeCompare(b.english)).map((word) => {
     const status = wordStatusLabel(word);
     const next = word.dueAt && word.status !== 'mastered' ? `・次回 ${formatDate(word.dueAt, true)}` : '';
-    return `<article class="word-item"><div class="word-main"><strong>${escapeHtml(word.english)}</strong><small>${escapeHtml(word.japanese)}</small><span class="word-meta">${escapeHtml(status)}${escapeHtml(next)} ・ 正解 ${word.correctCount || 0} / 不正解 ${word.wrongCount || 0}</span></div><div class="word-actions">${word.status === 'mastered' ? `<button class="mini-button reactivate" data-action="reactivate" data-id="${escapeHtml(word.id)}">戻す</button>` : ''}<button class="mini-button" data-action="edit" data-id="${escapeHtml(word.id)}">編集</button><button class="mini-button danger" data-action="delete" data-id="${escapeHtml(word.id)}">削除</button></div></article>`;
+    const exampleHtml = (isIdiom && word.example && word.example.trim())
+      ? `<div class="word-example-preview">例文: ${escapeHtml(word.example)}</div>`
+      : '';
+    return `<article class="word-item"><div class="word-main"><strong>${escapeHtml(word.english)}</strong><small>${escapeHtml(word.japanese)}</small>${exampleHtml}<span class="word-meta">${escapeHtml(status)}${escapeHtml(next)} ・ 正解 ${word.correctCount || 0} / 不正解 ${word.wrongCount || 0}</span></div><div class="word-actions">${word.status === 'mastered' ? `<button class="mini-button reactivate" data-action="reactivate" data-id="${escapeHtml(word.id)}">戻す</button>` : ''}<button class="mini-button" data-action="edit" data-id="${escapeHtml(word.id)}">編集</button><button class="mini-button danger" data-action="delete" data-id="${escapeHtml(word.id)}">削除</button></div></article>`;
   }).join('');
 }
 
@@ -420,7 +435,7 @@ function normalizeEnglish(value) {
   return value.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
 }
 
-function addWord(english, japanese) {
+function addWord(english, japanese, example = '') {
   const st = currentState();
   const normalized = normalizeEnglish(english);
   const existing = st.words.find((word) => normalizeEnglish(word.english) === normalized);
@@ -429,6 +444,7 @@ function addWord(english, japanese) {
     id: makeId(),
     english: english.trim(),
     japanese: japanese.trim(),
+    example: prefs.appMode === 'idiom' ? String(example || '').trim() : '',
     status: 'new',
     createdAt: new Date().toISOString(),
     dueAt: null,
@@ -442,10 +458,10 @@ function addWord(english, japanese) {
   return { added: true };
 }
 
-function executeRegistration(english, japanese) {
+function executeRegistration(english, japanese, example = '') {
   const itemNoun = prefs.appMode === 'idiom' ? '熟語' : '単語';
   const enNoun = prefs.appMode === 'idiom' ? '英熟語' : '英単語';
-  const result = addWord(english, japanese);
+  const result = addWord(english, japanese, example);
   if (!result.added) {
     const useExisting = confirm(`「${result.existing.english}」はすでに登録されているよ。既存の${itemNoun}を編集する？`);
     if (useExisting) openEdit(result.existing.id);
@@ -465,13 +481,15 @@ function registerWord(event) {
   event.preventDefault();
   const english = $('#englishInput').value.trim();
   const japanese = $('#japaneseInput').value.trim();
+  const example = prefs.appMode === 'idiom' ? $('#exampleInput').value.trim() : '';
   if (!english || !japanese) return;
-  executeRegistration(english, japanese);
+  executeRegistration(english, japanese, example);
 }
 
 function handleQuickAdd() {
   const english = $('#englishInput').value.trim();
   const japanese = $('#japaneseInput').value.trim();
+  const example = prefs.appMode === 'idiom' ? $('#exampleInput').value.trim() : '';
   const itemNoun = prefs.appMode === 'idiom' ? '熟語' : '単語';
   if (!english) {
     showToast(`先に${prefs.appMode === 'idiom' ? '英熟語' : '英単語'}を入力してね。`);
@@ -486,7 +504,7 @@ function handleQuickAdd() {
   if (prefs.quickAddConfirm) {
     if (!confirm(`「${english}」→「${japanese}」を${itemNoun}として登録する？`)) return;
   }
-  executeRegistration(english, japanese);
+  executeRegistration(english, japanese, example);
 }
 
 function openEdit(id) {
@@ -495,16 +513,19 @@ function openEdit(id) {
   $('#editId').value = word.id;
   $('#editEnglish').value = word.english;
   $('#editJapanese').value = word.japanese;
+  $('#editExample').value = word.example || '';
   $('#editDialog').showModal();
 }
 
 function saveEdit(event) {
   event.preventDefault();
   const st = currentState();
-  const itemNoun = prefs.appMode === 'idiom' ? '熟語' : '単語';
+  const isIdiom = prefs.appMode === 'idiom';
+  const itemNoun = isIdiom ? '熟語' : '単語';
   const word = st.words.find((item) => item.id === $('#editId').value);
   const english = $('#editEnglish').value.trim();
   const japanese = $('#editJapanese').value.trim();
+  const example = isIdiom ? $('#editExample').value.trim() : (word.example || '');
   if (!word || !english || !japanese) return;
   const duplicate = st.words.find((item) => item.id !== word.id && normalizeEnglish(item.english) === normalizeEnglish(english));
   if (duplicate) {
@@ -513,6 +534,7 @@ function saveEdit(event) {
   }
   word.english = english;
   word.japanese = japanese;
+  if (isIdiom) word.example = example;
   saveState();
   $('#editDialog').close();
   renderWords();
@@ -615,7 +637,8 @@ function startSession(mode) {
 function renderQuestion() {
   if (!currentSession) return;
   const st = states[currentSession.appMode];
-  const itemNoun = currentSession.appMode === 'idiom' ? '熟語' : '単語';
+  const isIdiom = currentSession.appMode === 'idiom';
+  const itemNoun = isIdiom ? '熟語' : '単語';
   const word = st.words.find((item) => item.id === currentSession.wordIds[currentSession.index]);
   if (!word) { finishSession(); return; }
 
@@ -639,6 +662,11 @@ function renderQuestion() {
   $('#studyProgressFill').style.width = `${(currentSession.index / total) * 100}%`;
   $('#questionWord').textContent = word.english;
   $('#questionAnswer').textContent = word.japanese;
+
+  const hasExample = isIdiom && word.example && word.example.trim().length > 0;
+  $('#questionExampleBox').classList.toggle('hidden', !hasExample);
+  $('#questionExampleText').textContent = hasExample ? word.example.trim() : '';
+
   $('#answerArea').classList.add('hidden');
   $('#selfCheck').classList.add('hidden');
   $('#revealButton').classList.remove('hidden');
@@ -751,11 +779,11 @@ function makeBackupCsv() {
   const st = currentState();
   const isIdiom = prefs.appMode === 'idiom';
   const itemType = isIdiom ? 'idiom' : 'word';
-  const headers = ['record_type', 'id', 'english', 'japanese', 'status', 'created_at', 'due_at', 'interval_step', 'correct_count', 'wrong_count', 'last_reviewed_at', 'history_json', 'session_date', 'session_mode', 'session_total', 'session_correct', 'session_wrong', 'session_mastered', 'session_results_json', 'last_presented_at', 'exposure_json'];
+  const headers = ['record_type', 'id', 'english', 'japanese', 'status', 'created_at', 'due_at', 'interval_step', 'correct_count', 'wrong_count', 'last_reviewed_at', 'history_json', 'session_date', 'session_mode', 'session_total', 'session_correct', 'session_wrong', 'session_mastered', 'session_results_json', 'last_presented_at', 'exposure_json', 'example'];
   const rows = [headers];
-  st.words.forEach((word) => rows.push([itemType, word.id, word.english, word.japanese, word.status, word.createdAt, word.dueAt, word.intervalStep, word.correctCount, word.wrongCount, word.lastReviewedAt, JSON.stringify(word.history || []), '', '', '', '', '', '', '', word.lastPresentedAt || '', '']));
-  st.sessions.forEach((session) => rows.push(['session', session.id, '', '', '', '', '', '', '', '', '', '', session.date, session.mode, session.total, session.correct, session.wrong, session.mastered, JSON.stringify(session.results || []), '', '']));
-  rows.push(['exposure', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', JSON.stringify(st.exposure || { main: [], review: [] })]);
+  st.words.forEach((word) => rows.push([itemType, word.id, word.english, word.japanese, word.status, word.createdAt, word.dueAt, word.intervalStep, word.correctCount, word.wrongCount, word.lastReviewedAt, JSON.stringify(word.history || []), '', '', '', '', '', '', '', word.lastPresentedAt || '', '', word.example || '']));
+  st.sessions.forEach((session) => rows.push(['session', session.id, '', '', '', '', '', '', '', '', '', '', session.date, session.mode, session.total, session.correct, session.wrong, session.mastered, JSON.stringify(session.results || []), '', '', '']));
+  rows.push(['exposure', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', JSON.stringify(st.exposure || { main: [], review: [] }), '']);
   return '\uFEFF' + rows.map((row) => row.map(csvEscape).join(',')).join('\r\n');
 }
 function downloadBackup() {
@@ -820,6 +848,7 @@ async function importCsv(file) {
     const importedWords = [];
     const importedSessions = [];
     let importedExposure = { main: [], review: [] };
+    const exampleCol = col('example');
 
     for (const row of dataRows) {
       if (row[typeIndex] === targetType) {
@@ -830,6 +859,7 @@ async function importCsv(file) {
           id: row[col('id')] || makeId(),
           english,
           japanese,
+          example: exampleCol >= 0 ? (row[exampleCol] || '') : '',
           status: ['new', 'learning', 'mastered'].includes(row[col('status')]) ? row[col('status')] : 'new',
           createdAt: row[col('created_at')] || new Date().toISOString(),
           dueAt: row[col('due_at')] || null,
@@ -872,15 +902,18 @@ async function importCsv(file) {
 
   const englishIndex = headers.findIndex((value) => ['english', 'word', 'idiom', '英単語', '英熟語', '英語'].includes(value));
   const japaneseIndex = headers.findIndex((value) => ['japanese', 'translation', 'meaning', '日本語訳', '日本語', '意味'].includes(value));
+  const exampleIndex = headers.findIndex((value) => ['example', 'sentence', '例文'].includes(value));
   const start = englishIndex >= 0 && japaneseIndex >= 0 ? 1 : 0;
   const eIndex = englishIndex >= 0 ? englishIndex : 0;
   const jIndex = japaneseIndex >= 0 ? japaneseIndex : 1;
+  const exIndex = exampleIndex >= 0 ? exampleIndex : 2;
   let added = 0; let duplicates = 0;
   for (const row of rows.slice(start)) {
     const english = (row[eIndex] || '').trim();
     const japanese = (row[jIndex] || '').trim();
+    const example = isIdiom ? (row[exIndex] || '').trim() : '';
     if (!english || !japanese) continue;
-    const result = addWord(english, japanese);
+    const result = addWord(english, japanese, example);
     if (result.added) added++; else duplicates++;
   }
   saveState();
@@ -893,10 +926,7 @@ function parseBatchText(raw) {
   if (!text) return [];
   let rows;
   if (text.includes('\t')) {
-    rows = text.split(/\r?\n/).map((line) => {
-      const index = line.indexOf('\t');
-      return index < 0 ? [line.trim(), ''] : [line.slice(0, index).trim(), line.slice(index + 1).trim()];
-    });
+    rows = text.split(/\r?\n/).map((line) => line.split('\t').map((cell) => cell.trim()));
   } else {
     rows = parseCsv(text);
   }
@@ -906,13 +936,29 @@ function parseBatchText(raw) {
   const eIndex = Math.max(0, first.findIndex((value) => ['english', 'word', 'idiom', '英単語', '英熟語', '英語'].includes(value)));
   const jFound = first.findIndex((value) => ['japanese', 'translation', 'meaning', '日本語訳', '日本語', '意味'].includes(value));
   const jIndex = jFound >= 0 ? jFound : 1;
-  return rows.slice(hasHeader ? 1 : 0).map((row) => ({ english: String(row[eIndex] || '').trim(), japanese: String(row[jIndex] || '').trim() })).filter((item) => item.english || item.japanese);
+  const exFound = first.findIndex((value) => ['example', 'sentence', '例文'].includes(value));
+  const exIndex = exFound >= 0 ? exFound : 2;
+  const isIdiom = prefs.appMode === 'idiom';
+
+  return rows.slice(hasHeader ? 1 : 0).map((row) => ({
+    english: String(row[eIndex] || '').trim(),
+    japanese: String(row[jIndex] || '').trim(),
+    example: isIdiom ? String(row[exIndex] || '').trim() : ''
+  })).filter((item) => item.english || item.japanese);
 }
+
 function renderBatchPreview() {
+  const isIdiom = prefs.appMode === 'idiom';
   $('#batchPreviewCount').textContent = `${batchDraft.length}語`;
-  $('#batchRows').innerHTML = batchDraft.map((item, index) => `<div class="batch-row" data-index="${index}"><input class="batch-english" aria-label="英語 ${index + 1}" value="${escapeHtml(item.english)}" maxlength="120"><textarea class="batch-japanese" aria-label="日本語訳 ${index + 1}" rows="2" maxlength="500">${escapeHtml(item.japanese)}</textarea><button class="mini-button danger batch-remove" type="button" aria-label="${index + 1}行目を削除">削除</button></div>`).join('');
+  $('#batchRows').innerHTML = batchDraft.map((item, index) => {
+    const exampleField = isIdiom
+      ? `<textarea class="batch-example" aria-label="例文 ${index + 1}" rows="2" maxlength="500" placeholder="例文（任意）">${escapeHtml(item.example || '')}</textarea>`
+      : '';
+    return `<div class="batch-row ${isIdiom ? 'has-example' : ''}" data-index="${index}"><input class="batch-english" aria-label="英語 ${index + 1}" value="${escapeHtml(item.english)}" maxlength="120"><textarea class="batch-japanese" aria-label="日本語訳 ${index + 1}" rows="2" maxlength="500">${escapeHtml(item.japanese)}</textarea>${exampleField}<button class="mini-button danger batch-remove" type="button" aria-label="${index + 1}行目を削除">削除</button></div>`;
+  }).join('');
   $('#batchPreview').classList.toggle('hidden', batchDraft.length === 0);
 }
+
 function prepareBatchPreview() {
   const enNoun = prefs.appMode === 'idiom' ? '英熟語' : '英単語';
   batchDraft = parseBatchText($('#batchPasteInput').value);
@@ -924,9 +970,15 @@ function prepareBatchPreview() {
   renderBatchPreview();
   if (invalid) showToast(`${invalid}行は英語または日本語訳が空なので除外したよ。`);
 }
+
 function commitBatchImport() {
-  const itemNoun = prefs.appMode === 'idiom' ? '熟語' : '単語';
-  const rows = $$('#batchRows .batch-row').map((row) => ({ english: row.querySelector('.batch-english').value.trim(), japanese: row.querySelector('.batch-japanese').value.trim() })).filter((item) => item.english && item.japanese);
+  const isIdiom = prefs.appMode === 'idiom';
+  const itemNoun = isIdiom ? '熟語' : '単語';
+  const rows = $$('#batchRows .batch-row').map((row) => ({
+    english: row.querySelector('.batch-english').value.trim(),
+    japanese: row.querySelector('.batch-japanese').value.trim(),
+    example: isIdiom && row.querySelector('.batch-example') ? row.querySelector('.batch-example').value.trim() : ''
+  })).filter((item) => item.english && item.japanese);
   if (!rows.length) { showToast(`登録できる${itemNoun}がないよ。`); return; }
   const unique = new Set();
   let added = 0; let duplicates = 0; let invalid = 0;
@@ -935,7 +987,7 @@ function commitBatchImport() {
     if (!key || !item.japanese) { invalid++; continue; }
     if (unique.has(key)) { duplicates++; continue; }
     unique.add(key);
-    const result = addWord(item.english, item.japanese);
+    const result = addWord(item.english, item.japanese, item.example);
     if (result.added) added++; else duplicates++;
   }
   if (!added) { showToast(`新しく登録できる${itemNoun}はなかったよ（重複 ${duplicates}語）。`); return; }
@@ -1124,5 +1176,5 @@ $('#resetDataButton').addEventListener('click', () => {
 
 renderAll();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=12').catch((error) => console.warn('Service Workerを登録できませんでした。', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=13').catch((error) => console.warn('Service Workerを登録できませんでした。', error)));
 }

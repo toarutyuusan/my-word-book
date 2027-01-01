@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MY WORD BOOK</title>
   <meta name="theme-color" content="#f5f7fb">
-  <link rel="manifest" href="manifest.json?v=12">
-  <link rel="icon" href="icon.svg?v=12" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=12">
+  <link rel="manifest" href="manifest.json?v=13">
+  <link rel="icon" href="icon.svg?v=13" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
   <div class="app-shell">
@@ -138,6 +138,13 @@
               <textarea id="japaneseInput" rows="2" placeholder="例: ～を紹介する、導入する" required></textarea>
               <p class="field-hint">翻訳結果は編集できるよ。意味が複数ある場合は「、」などで分けて登録してね。</p>
 
+              <!-- 熟語モード専用の例文入力欄 -->
+              <div id="exampleInputGroup" class="hidden">
+                <label for="exampleInput">例文（任意）</label>
+                <textarea id="exampleInput" rows="2" placeholder="例: I look forward to seeing you.（あなたに会うのを楽しみにしています。）"></textarea>
+                <p class="field-hint">答えを表示したときに、日本語訳と一緒に例文も表示されるよ。</p>
+              </div>
+
               <button class="primary-button full-button" id="registerSubmitButton" type="submit">単語を登録する</button>
             </form>
           </section>
@@ -152,7 +159,7 @@
             </div>
             <label for="batchPasteInput" id="batchPasteLabel">英単語と日本語訳（タブ区切り・CSV対応）</label>
             <textarea id="batchPasteInput" rows="4" placeholder="1行につき1つ。左列が英語、右列が日本語訳。"></textarea>
-            <p class="field-hint">1行につき1項目。左列が英語、右列が日本語訳。ChatGPTの一覧をそのまま貼り付けられるよ。</p>
+            <p class="field-hint" id="batchPasteHint">1行につき1項目。左列が英語、右列が日本語訳。ChatGPTの一覧をそのまま貼り付けられるよ。</p>
             <button class="secondary-button full-button" id="batchPreviewButton" type="button">登録前の一覧を確認</button>
 
             <div class="batch-preview hidden" id="batchPreview">
@@ -240,6 +247,10 @@
           <div class="answer-area hidden" id="answerArea">
             <span>日本語訳</span>
             <strong id="questionAnswer"></strong>
+            <div class="answer-example hidden" id="questionExampleBox">
+              <span>例文</span>
+              <p id="questionExampleText"></p>
+            </div>
           </div>
         </div>
 
@@ -329,6 +340,10 @@
       <input id="editEnglish" type="text" required>
       <label for="editJapanese">日本語訳</label>
       <textarea id="editJapanese" rows="2" required></textarea>
+      <div id="editExampleGroup" class="hidden">
+        <label for="editExample">例文（任意）</label>
+        <textarea id="editExample" rows="2" placeholder="例: I look forward to seeing you.（あなたに会うのを楽しみにしています。）"></textarea>
+      </div>
       <div class="modal-actions">
         <button class="secondary-button" type="button" onclick="document.getElementById('editDialog').close()">キャンセル</button>
         <button class="primary-button" type="submit">保存する</button>
@@ -351,6 +366,6 @@
 
   <input type="file" id="importInput" accept=".csv,text/csv" class="hidden">
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
