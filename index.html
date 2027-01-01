@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MY WORD BOOK</title>
   <meta name="theme-color" content="#f5f7fb">
-  <link rel="manifest" href="manifest.json?v=13">
-  <link rel="icon" href="icon.svg?v=13" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="manifest" href="manifest.json?v=14">
+  <link rel="icon" href="icon.svg?v=14" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
   <div class="app-shell">
@@ -87,7 +87,7 @@
           </div>
 
           <div class="home-backup-actions">
-            <button class="secondary-button" id="homeBackupButton" type="button">CSVバックアップを書き出す</button>
+            <button class="secondary-button" id="homeBackupButton" type="button">CSVバックアップを書き出す（単語・熟語）</button>
             <button class="secondary-button" id="homeImportButton" type="button">CSVバックアップを読み込む</button>
           </div>
         </section>
@@ -356,9 +356,9 @@
       <h2>設定</h2>
       <button class="icon-button" type="button" onclick="document.getElementById('settingsDialog').close()" aria-label="閉じる">×</button>
     </div>
-    <p class="subtle">学習データはこのブラウザの中に保存されるよ。定期的にCSVバックアップを書き出してね（現在表示中のモードのデータを書き出すよ）。</p>
+    <p class="subtle">学習データはこのブラウザの中に保存されるよ。定期的にCSVバックアップを書き出してね（単語モード・熟語モードの両方をまとめて書き出すよ）。</p>
     <div class="settings-actions">
-      <button class="secondary-button" id="settingsExportButton" type="button">CSVバックアップを書き出す</button>
+      <button class="secondary-button" id="settingsExportButton" type="button">CSVバックアップを書き出す（単語・熟語）</button>
       <button class="danger-button" id="resetDataButton" type="button">現在のモードのデータを削除</button>
     </div>
     <p class="field-hint">自動翻訳にはMyMemoryの翻訳APIを使用するよ。入力した英語は翻訳のため外部サービスに送信されるよ。</p>
@@ -366,6 +366,6 @@
 
   <input type="file" id="importInput" accept=".csv,text/csv" class="hidden">
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
