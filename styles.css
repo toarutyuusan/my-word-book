@@ -118,26 +118,7 @@ textarea{resize:vertical}
 .empty-state{background:#fff;border:1px dashed #d8deea;border-radius:14px;padding:25px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}
 
 /* 学習記録ページ：軸・目盛り線付き棒グラフ */
-.chart-panel{margin-bottom:24px}
-.chart-range-tabs{display:flex;gap:4px;background:#f2f5fb;padding:3px;border-radius:10px;flex-shrink:0}
-.chart-range-btn{border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;padding:6px 10px;border-radius:7px;cursor:pointer}
-.chart-range-btn.active{background:#fff;color:var(--blue);box-shadow:0 2px 6px rgba(37,53,88,.08)}
 
-.chart-frame{display:grid;grid-template-columns:36px minmax(0,1fr);align-items:stretch;margin-top:8px}
-.chart-y-axis{position:relative;height:190px;border-right:1.5px solid #cbd3e3;margin-bottom:28px}
-.chart-y-label{position:absolute;right:7px;transform:translateY(50%);font-size:10px;font-weight:700;color:var(--muted);line-height:1}
-.chart-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
-.chart-plot-area{position:relative;min-width:100%;display:flex;flex-direction:column}
-.chart-grid-area{position:relative;height:190px;border-bottom:1.5px solid #cbd3e3}
-.chart-grid-line{position:absolute;left:0;right:0;border-top:1px dashed #e2e7f2;pointer-events:none}
-.chart-bars-row{position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:space-around;gap:10px;height:100%;padding:0 12px}
-.bar-col{flex:1;min-width:30px;max-width:44px;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end}
-.bar-fill{width:100%;background:linear-gradient(180deg,#5f84eb,var(--blue));border-radius:6px 6px 0 0;min-height:0;transition:height .35s cubic-bezier(.22,.75,.25,1);box-shadow:0 2px 8px rgba(69,105,212,.18)}
-.bar-fill.has-data{min-height:4px}
-.bar-fill.today{background:linear-gradient(180deg,#4773eb,#2f52bd)}
-.chart-x-row{display:flex;justify-content:space-around;gap:10px;padding:8px 12px 0;height:28px}
-.bar-date{flex:1;min-width:30px;max-width:44px;text-align:center;font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
-.bar-date.today{color:var(--blue);font-weight:800}
 
 /* 学習・結果画面 */
 .study-header{display:flex;justify-content:space-between;align-items:center;margin:4px 0 23px}
@@ -149,7 +130,6 @@ textarea{resize:vertical}
 .question-card{margin:24px auto 17px;max-width:620px;background:#fff;border:1px solid var(--line);border-radius:21px;box-shadow:var(--shadow);padding:38px 25px;text-align:center}
 .question-card .eyebrow{margin-bottom:16px}
 .question-card h1{font-size:clamp(28px,6.5vw,44px);letter-spacing:-.8px;margin:0;overflow-wrap:anywhere}
-.question-hint{font-size:11px;color:var(--muted);margin:14px 0 23px}
 .reveal-button{background:#f0f3fb;color:var(--blue);border:1px solid #e0e7fb;border-radius:11px;padding:12px 25px;font-size:12px;font-weight:700;cursor:pointer}
 .answer-area{margin:23px auto 0;padding:15px;border-radius:12px;background:#f7f9fd;max-width:460px}
 .answer-area>span{display:block;font-size:10px;color:var(--muted);margin-bottom:7px}
@@ -167,7 +147,6 @@ textarea{resize:vertical}
 .correct-button>span:first-child{background:#e6f5ee;color:var(--green)}
 .wrong-button>span:first-child{background:#fff0f0;color:var(--red)}
 .mastered-button>span:first-child{background:#eeeefe;color:#6b61c5}
-.study-footnote{text-align:center;color:#a0a7b6;font-size:10px;margin:17px 0}
 
 .result-intro{text-align:center;padding:15px 0 23px}
 .result-check{height:48px;width:48px;border-radius:16px;background:#e5f5ed;color:var(--green);display:grid;place-items:center;font-size:24px;margin:0 auto 17px}
@@ -187,8 +166,6 @@ textarea{resize:vertical}
 .result-word-row span{overflow-wrap:anywhere}
 .result-word-list p{font-size:11px;color:var(--muted);margin:8px 5px}
 
-.app-footer{text-align:center;color:#a1a8b6;font-size:9px;margin-top:36px;padding-bottom:16px}
-.app-footer span{padding:0 4px}
 .modal{border:0;border-radius:18px;padding:23px;width:min(440px,calc(100% - 28px));box-shadow:0 20px 80px rgba(25,37,64,.23);color:var(--ink)}
 .modal::backdrop{background:rgba(22,31,52,.4)}
 .modal form{margin:0}
@@ -230,9 +207,9 @@ textarea{resize:vertical}
 
 /* ページごとのスクロール分離 */
 #appMain{overflow-x:clip;touch-action:pan-y;position:relative}
-.page-track{display:flex;width:300%;align-items:flex-start;transform:translate3d(0,0,0);transition:transform 300ms cubic-bezier(.22,.75,.25,1);will-change:transform}
+.page-track{display:flex;width:200%;align-items:flex-start;transform:translate3d(0,0,0);transition:transform 300ms cubic-bezier(.22,.75,.25,1);will-change:transform}
 .page-track:not(.visible){display:none!important}
-.page-track>.view{display:block!important;flex:0 0 33.333333%;width:33.333333%;min-width:0}
+.page-track>.view{display:block!important;flex:0 0 50%;width:50%;min-width:0}
 .page-track:not(.dragging)>.view:not(.active){height:0!important;overflow:hidden!important;pointer-events:none!important;visibility:hidden!important}
 #appMain>.view:not(.page-track>.view){display:none!important}
 #appMain>.view.active:not(.page-track>.view,[hidden]){display:block!important}

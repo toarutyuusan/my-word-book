@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MY WORD BOOK</title>
   <meta name="theme-color" content="#f5f7fb">
-  <link rel="manifest" href="manifest.json?v=13">
-  <link rel="icon" href="icon.svg?v=13" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="manifest" href="manifest.json?v=14">
+  <link rel="icon" href="icon.svg?v=14" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
   <div class="app-shell">
@@ -199,30 +199,6 @@
             </div>
           </div>
         </section>
-
-        <!-- 3. 学習記録 -->
-        <section class="view" id="historyView" aria-label="学習記録">
-          <div class="page-heading">
-            <p class="eyebrow">YOUR PROGRESS</p>
-            <h1 id="historyPageTitle">学習記録</h1>
-            <p class="subtle">これまでの学習状況を確認できるよ。</p>
-          </div>
-
-          <section class="panel chart-panel">
-            <div class="panel-heading">
-              <div>
-                <h2 id="chartPanelTitle">日ごとの学習単語数</h2>
-                <p id="historySummary">まだ学習記録がないよ。</p>
-              </div>
-              <div class="chart-range-tabs" role="group" aria-label="表示期間">
-                <button class="chart-range-btn active" type="button" data-days="7">7日</button>
-                <button class="chart-range-btn" type="button" data-days="14">14日</button>
-                <button class="chart-range-btn" type="button" data-days="30">30日</button>
-              </div>
-            </div>
-            <div class="bar-chart-wrap" id="barChartContainer"></div>
-          </section>
-        </section>
       </div>
 
       <!-- 4. 学習画面 -->
@@ -242,7 +218,6 @@
         <div class="question-card">
           <p class="eyebrow" id="questionEyebrow">ENGLISH WORD</p>
           <h1 id="questionWord">Introduce</h1>
-          <p class="question-hint">意味を思い出してから、答えを確認しよう。</p>
           <button class="reveal-button" id="revealButton" type="button">答えを見る</button>
           <div class="answer-area hidden" id="answerArea">
             <span>日本語訳</span>
@@ -255,19 +230,16 @@
         </div>
 
         <div class="self-check hidden" id="selfCheck">
-          <p id="selfCheckPrompt">自分の答えに近いものを選んでね。</p>
           <button class="rating-button correct-button" type="button" data-rating="correct">
             <span>○</span>
             <div>
               <strong>正解</strong>
-              <small>意味を思い出せた</small>
             </div>
           </button>
           <button class="rating-button wrong-button" type="button" data-rating="wrong">
             <span>×</span>
             <div>
               <strong>不正解</strong>
-              <small>思い出せなかった</small>
             </div>
           </button>
           <button class="rating-button mastered-button" id="masteredRatingButton" type="button" data-rating="mastered">
@@ -278,7 +250,6 @@
             </div>
           </button>
         </div>
-        <p class="study-footnote">※「覚え切れた」項目は、管理画面から学習対象に戻せるよ。</p>
       </section>
 
       <!-- 5. 学習結果画面 -->
@@ -317,16 +288,11 @@
         </div>
       </section>
     </main>
-
-    <footer class="app-footer">
-      <span>MY WORD BOOK</span>・<span>データはこのブラウザ内に保存されるよ。</span>
-    </footer>
   </div>
 
   <nav class="bottom-nav" id="bottomNav" aria-label="メインメニュー">
     <button class="nav-button active" type="button" data-view="home">ホーム</button>
     <button class="nav-button" type="button" data-view="words" id="navWordsButton">単語管理</button>
-    <button class="nav-button" type="button" data-view="history">学習記録</button>
   </nav>
 
   <dialog class="modal" id="editDialog">
@@ -366,6 +332,6 @@
 
   <input type="file" id="importInput" accept=".csv,text/csv" class="hidden">
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

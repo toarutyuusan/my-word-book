@@ -36,12 +36,11 @@ function loadPrefs() {
     if (parsed && typeof parsed === 'object') {
       return {
         appMode: parsed.appMode === 'idiom' ? 'idiom' : 'word',
-        quickAddConfirm: Boolean(parsed.quickAddConfirm),
-        chartDays: [7, 14, 30].includes(Number(parsed.chartDays)) ? Number(parsed.chartDays) : 7
+        quickAddConfirm: Boolean(parsed.quickAddConfirm)
       };
     }
   } catch {}
-  return { appMode: 'word', quickAddConfirm: false, chartDays: 7 };
+  return { appMode: 'word', quickAddConfirm: false };
 }
 
 let prefs = loadPrefs();
@@ -164,7 +163,6 @@ function applyModeLabels() {
   $('#wordListHeading').textContent = `登録済みの${itemNoun}`;
   $('#wordFilterLabel').textContent = wordListMode === 'wrong' ? `全ての${itemNoun}` : `忘れやすい${itemNoun}`;
 
-  $('#chartPanelTitle').textContent = `日ごとの学習${itemNoun}数`;
   $('#questionEyebrow').textContent = isIdiom ? 'ENGLISH IDIOM' : 'ENGLISH WORD';
   $('#editDialogTitle').textContent = `${itemNoun}を編集`;
   $('#editEnglishLabel').textContent = enNoun;
@@ -172,7 +170,7 @@ function applyModeLabels() {
 }
 
 function setView(view) {
-  const mainViews = ['home', 'words', 'history'];
+  const mainViews = ['home', 'words'];
   const isMainView = mainViews.includes(view);
   const track = $('#pageTrack');
   const nextIndex = mainViews.indexOf(view);
@@ -193,7 +191,7 @@ function setView(view) {
       section.hidden = true;
     });
     $('#resultBreakdown').innerHTML = '';
-    track.style.transform = `translate3d(${-nextIndex * 33.333333}%, 0, 0)`;
+    track.style.transform = `translate3d(${-nextIndex * 50}%, 0, 0)`;
     track.dataset.index = String(nextIndex);
   } else {
     track.classList.remove('visible');
@@ -214,7 +212,6 @@ function setView(view) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (view === 'home') renderHome();
   if (view === 'words') renderWords();
-  if (view === 'history') renderHistory();
 }
 
 function renderHome() {
@@ -281,110 +278,6 @@ function renderWords() {
       : '';
     return `<article class="word-item"><div class="word-main"><strong>${escapeHtml(word.english)}</strong><small>${escapeHtml(word.japanese)}</small>${exampleHtml}<span class="word-meta">${escapeHtml(status)}${escapeHtml(next)} ・ 正解 ${word.correctCount || 0} / 不正解 ${word.wrongCount || 0}</span></div><div class="word-actions">${word.status === 'mastered' ? `<button class="mini-button reactivate" data-action="reactivate" data-id="${escapeHtml(word.id)}">戻す</button>` : ''}<button class="mini-button" data-action="edit" data-id="${escapeHtml(word.id)}">編集</button><button class="mini-button danger" data-action="delete" data-id="${escapeHtml(word.id)}">削除</button></div></article>`;
   }).join('');
-}
-
-function buildDailyStudyCounts(days) {
-  const st = currentState();
-  const dailySets = new Map();
-
-  st.words.forEach((word) => {
-    (word.history || []).forEach((item) => {
-      if (!item.at) return;
-      const d = new Date(item.at);
-      if (Number.isNaN(d.getTime())) return;
-      const key = todayKey(d);
-      if (!dailySets.has(key)) dailySets.set(key, new Set());
-      dailySets.get(key).add(word.id);
-    });
-  });
-
-  st.sessions.forEach((session) => {
-    if (!session.date || !Array.isArray(session.results)) return;
-    const d = new Date(session.date);
-    if (Number.isNaN(d.getTime())) return;
-    const key = todayKey(d);
-    if (!dailySets.has(key)) dailySets.set(key, new Set());
-    session.results.forEach((r) => {
-      if (r && r.wordId) dailySets.get(key).add(r.wordId);
-    });
-  });
-
-  const result = [];
-  const now = new Date();
-  for (let i = days - 1; i >= 0; i--) {
-    const target = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-    const key = todayKey(target);
-    const count = dailySets.has(key) ? dailySets.get(key).size : 0;
-    result.push({
-      key,
-      label: `${target.getMonth() + 1}/${target.getDate()}`,
-      count,
-      isToday: i === 0
-    });
-  }
-  return result;
-}
-
-function calcNiceAxis(maxValue) {
-  const rawMax = Math.max(maxValue, 10);
-  const candidates = [10, 20, 40, 60, 80, 100, 150, 200, 300, 400, 500, 1000];
-  let top = candidates.find((v) => v >= rawMax);
-  if (!top) top = Math.ceil(rawMax / 200) * 200;
-  const mid = Math.round(top / 2);
-  return { top, mid };
-}
-
-function renderBarChart() {
-  const days = prefs.chartDays || 7;
-  const series = buildDailyStudyCounts(days);
-  const maxVal = Math.max(...series.map((d) => d.count), 0);
-  const { top, mid } = calcNiceAxis(maxVal);
-  const itemNoun = prefs.appMode === 'idiom' ? '熟語' : '単語';
-
-  $$('.chart-range-btn').forEach((btn) => {
-    btn.classList.toggle('active', Number(btn.dataset.days) === days);
-  });
-
-  const totalInPeriod = series.reduce((sum, d) => sum + d.count, 0);
-  const activeDays = series.filter((d) => d.count > 0).length;
-  $('#historySummary').textContent = totalInPeriod > 0
-    ? `直近${days}日間で ${activeDays}日学習・合計 ${totalInPeriod}語の${itemNoun}を学習したよ。`
-    : `直近${days}日間の学習記録はまだないよ。`;
-
-  const colMinWidth = days > 7 ? 38 : 42;
-  const plotMinWidth = series.length * colMinWidth;
-
-  $('#barChartContainer').innerHTML = `
-    <div class="chart-frame">
-      <div class="chart-y-axis">
-        <span class="chart-y-label" style="bottom:100%">${top}</span>
-        <span class="chart-y-label" style="bottom:50%">${mid}</span>
-        <span class="chart-y-label" style="bottom:0%">0</span>
-      </div>
-      <div class="chart-scroll">
-        <div class="chart-plot-area" style="min-width:${plotMinWidth}px">
-          <div class="chart-grid-area">
-            <div class="chart-grid-line" style="bottom:100%"></div>
-            <div class="chart-grid-line" style="bottom:50%"></div>
-            <div class="chart-bars-row">
-              ${series.map((d) => {
-                const pct = d.count > 0 ? Math.min(100, Math.max(3, Math.round((d.count / top) * 100))) : 0;
-                return `<div class="bar-col" title="${escapeHtml(d.key)}: ${d.count}語">
-                  <div class="bar-fill ${d.count > 0 ? 'has-data' : ''} ${d.isToday ? 'today' : ''}" style="height:${pct}%"></div>
-                </div>`;
-              }).join('')}
-            </div>
-          </div>
-          <div class="chart-x-row">
-            ${series.map((d) => `<span class="bar-date ${d.isToday ? 'today' : ''}">${escapeHtml(d.label)}</span>`).join('')}
-          </div>
-        </div>
-      </div>
-    </div>`;
-}
-
-function renderHistory() {
-  renderBarChart();
 }
 
 async function translateEnglish(text) {
@@ -555,8 +448,7 @@ function handleWordAction(event) {
     saveState();
     renderWords();
     renderHome();
-    renderHistory();
-    showToast(`${itemNoun}を削除したよ。`);
+      showToast(`${itemNoun}を削除したよ。`);
   }
   if (action === 'reactivate') {
     word.status = 'new';
@@ -656,7 +548,6 @@ function renderQuestion() {
   $('#studyModeLabel').textContent = currentSession.mode === 'review' ? '復習学習' : currentSession.mode === 'test' ? `全${itemNoun}テスト` : '通常学習';
   $('#questionPhaseLabel').textContent = currentSession.phase === 'retry' ? `間違えた${itemNoun}の再出題` : '最初の10問';
   $('#masteredRatingButton').classList.toggle('hidden', currentSession.mode === 'test' || currentSession.phase === 'retry');
-  $('#selfCheckPrompt').textContent = currentSession.mode === 'test' ? '意味を思い出せたか判定してね。' : '自分の答えに近いものを選んでね。';
   $('#questionNumber').textContent = `QUESTION ${current} / ${total}`;
   $('#remainingCount').textContent = `あと${total - current + 1}問`;
   $('#studyProgressFill').style.width = `${(currentSession.index / total) * 100}%`;
@@ -1021,7 +912,6 @@ function renderAll() {
   applyModeLabels();
   renderHome();
   renderWords();
-  renderHistory();
 }
 
 $('#modeSwitchButton').addEventListener('click', switchAppMode);
@@ -1032,16 +922,9 @@ $('#quickAddConfirmToggle').addEventListener('change', (e) => {
 });
 $('#quickAddButton').addEventListener('click', handleQuickAdd);
 
-$$('.chart-range-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    prefs.chartDays = Number(btn.dataset.days) || 7;
-    savePrefs();
-    renderBarChart();
-  });
-});
 
 $$('.nav-button').forEach((button) => button.addEventListener('click', () => setView(button.dataset.view)));
-const mainViewOrder = ['home', 'words', 'history'];
+const mainViewOrder = ['home', 'words'];
 const pageTrack = $('#pageTrack');
 let dragState = null;
 let dragMoved = false;
@@ -1050,7 +933,7 @@ function trackWidth() {
 }
 function updateTrackPosition(index, offset = 0, animate = true) {
   pageTrack.style.transition = animate ? 'transform 300ms cubic-bezier(.22,.75,.25,1)' : 'none';
-  pageTrack.style.transform = `translate3d(calc(${-index * 33.333333}% + ${offset}px), 0, 0)`;
+  pageTrack.style.transform = `translate3d(calc(${-index * 50}% + ${offset}px), 0, 0)`;
 }
 $('#appMain').addEventListener('pointerdown', (event) => {
   if (event.pointerType === 'mouse' && event.button !== 0) return;
@@ -1092,8 +975,7 @@ function finishTrackDrag(event, cancelled = false) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     if (view === 'home') renderHome();
     if (view === 'words') renderWords();
-    if (view === 'history') renderHistory();
-  }
+    }
 }
 let suppressNextClick = false;
 window.addEventListener('pointerup', (event) => {
